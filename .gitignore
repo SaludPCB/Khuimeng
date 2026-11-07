@@ -40,3 +40,6 @@ npm-debug.log*
 
 # 9. Tester 執行暫存（node compile cache 等）
 .tester_tmp/
+
+# 10. 推廣貼文草稿（本機用，不進版控）
+post/
