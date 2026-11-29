@@ -70,7 +70,7 @@ export class EngineHost implements TuiContext {
   /** App 偏好（configs/app.json）：權限模式等跨重啟設定 */
   private readonly prefsFile: string;
 
-  /** 贊助連結：configs/app.json 的 donateUrl（未設定回 null，About 頁顯示提示） */
+  /** 贊助連結：configs/app.json 的 donateUrl 優先；未設定用預設 ko-fi 頁 */
   getDonateUrl(): string | null {
     try {
       if (existsSync(this.prefsFile)) {
@@ -82,7 +82,7 @@ export class EngineHost implements TuiContext {
     } catch {
       // 忽略
     }
-    return null;
+    return "https://ko-fi.com/saludpcb";
   }
 
   /** 開外部連結（只允許公開 https；Donate／文件連結共用） */
