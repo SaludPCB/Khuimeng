@@ -1,8 +1,16 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { SessionSummary } from "../../../shared/protocol";
 import { bridge } from "../bridge";
 import { ui } from "../ui-i18n";
-import { ChevronRightIcon, FolderIcon, PlusIcon, SearchIcon, SettingsIcon, TrashIcon } from "./Icons";
+import {
+  ChevronRightIcon,
+  CoffeeIcon,
+  FolderIcon,
+  PlusIcon,
+  SearchIcon,
+  SettingsIcon,
+  TrashIcon,
+} from "./Icons";
 
 function timeAgo(iso: string): string {
   // ZCode 式相對時間：5分 / 13小時 / 26天（超過 30 天顯示日期）
@@ -54,6 +62,19 @@ export function Sidebar({
 }) {
   const [search, setSearch] = useState("");
   const [manual, setManual] = useState<Record<string, boolean>>({});
+  const [donateUrl, setDonateUrl] = useState<string | null>(null);
+
+  // 贊助連結（configs/app.json donateUrl；預設 ko-fi）
+  useEffect(() => {
+    bridge()
+      .getDonateUrl()
+      .then(setDonateUrl)
+      .catch(() => setDonateUrl(null));
+  }, []);
+
+  const openDonate = () => {
+    if (donateUrl) void bridge().openExternal(donateUrl);
+  };
 
   const q = search.trim().toLowerCase();
   // 每個專案過濾後的 session 列表（搜尋跨專案比對名稱＋預覽）
@@ -85,6 +106,9 @@ export function Sidebar({
           <PlusIcon size={14} />
         </button>
         <div className="rail-spacer" />
+        <button type="button" className="rail-btn" title={ui("donateTitle")} onClick={openDonate}>
+          <CoffeeIcon size={15} />
+        </button>
         <button type="button" className="rail-btn" title={ui("settings")} onClick={onOpenSettings}>
           <SettingsIcon size={15} />
         </button>
@@ -249,6 +273,9 @@ export function Sidebar({
       {/* ZCode 對齊：底部列——設定齒輪 */}
       <div className="sidebar-footer">
         <span className="sidebar-footer-spacer" />
+        <button type="button" className="icon-btn" title={ui("donateTitle")} onClick={openDonate}>
+          <CoffeeIcon size={15} />
+        </button>
         <button
           type="button"
           className="icon-btn"

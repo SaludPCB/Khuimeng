@@ -172,6 +172,16 @@ export function EyeIcon({ size, strokeWidth }: IconProps) {
   );
 }
 
+export function CoffeeIcon({ size, strokeWidth }: IconProps) {
+  return (
+    <svg {...base(size, strokeWidth)}>
+      <path d="M4 9h13v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V9Z" />
+      <path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17" />
+      <path d="M7.5 5.5c0-1 .6-1.2.6-2M11 5.5c0-1 .6-1.2.6-2M14.5 5.5c0-1 .6-1.2.6-2" />
+    </svg>
+  );
+}
+
 export function EyeOffIcon({ size, strokeWidth }: IconProps) {
   return (
     <svg {...base(size, strokeWidth)}>
