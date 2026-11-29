@@ -31,6 +31,9 @@ Thumbs.db
 *.jpeg
 *.gif
 !docs/demo.gif
+# 例外：app 的 icon 圖源（bundle icns 需要，必須進版控）
+!app/assets/icons/*.png
+!app/assets/dock-icon.png
 
 # 7. 日誌檔案
 *.log
