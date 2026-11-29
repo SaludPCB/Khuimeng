@@ -24,11 +24,16 @@ cp -R "$ELECTRON_APP" "$OUT_APP"
 mv "$OUT_APP/Contents/MacOS/Electron" "$OUT_APP/Contents/MacOS/$NAME"
 
 # icns：由 1024px PNG 產生 iconset
+# 圖來源：release/icons/{a|b|c}.png（make-icons.sh 產生的 lo-fi 變體），
+# 預設 a（深夜霧光）；可用 ICON_VARIANT=b 覆寫
+ICONS_DIR="$APP_DIR/release/icons"
+ICON_PNG="$ICONS_DIR/${ICON_VARIANT:-a}.png"
+[ -s "$ICON_PNG" ] || ICON_PNG="$APP_DIR/assets/dock-icon.png"
 ICONSET="$(mktemp -d)/khuimeng.iconset"
 mkdir -p "$ICONSET"
 for s in 16 32 128 256 512; do
-  sips -z "$s" "$s" "$APP_DIR/assets/dock-icon.png" --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
-  sips -z "$((s * 2))" "$((s * 2))" "$APP_DIR/assets/dock-icon.png" --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
+  sips -z "$s" "$s" "$ICON_PNG" --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
+  sips -z "$((s * 2))" "$((s * 2))" "$ICON_PNG" --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$ICONSET" -o "$OUT_APP/Contents/Resources/khuimeng.icns"
 

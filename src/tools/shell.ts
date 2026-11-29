@@ -9,7 +9,7 @@ import { promisify } from "node:util";
 
 const execAsync = promisify(exec);
 
-/** 白名單前綴（對齊測試/建置/唯讀查詢場景） */
+/** 白名單前綴（對齊測試/建置/唯讀查詢場景；不含互動式或網路寫入類） */
 const ALLOW_PREFIXES: readonly string[] = [
   "npm test",
   "npm run typecheck",
@@ -23,6 +23,29 @@ const ALLOW_PREFIXES: readonly string[] = [
   "git log",
   "ls",
   "cat",
+  // 語言／建置工具（2026-11-29 擴充：上架後非 Node 專案也能驗證）
+  "python",
+  "python3",
+  "pip list",
+  "pip3 list",
+  "make",
+  "cmake",
+  "cargo test",
+  "cargo build",
+  "cargo check",
+  "go test",
+  "go vet",
+  "go build",
+  "java -jar",
+  "javac",
+  "dotnet test",
+  "dotnet build",
+  "wc",
+  "head",
+  "tail",
+  "grep",
+  "find .",
+  "echo",
 ];
 
 /**

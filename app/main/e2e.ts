@@ -508,6 +508,27 @@ async function main(): Promise<void> {
     ),
   );
 
+  // 21. run_command 白名單擴充回歸：python3 / grep 可跑；串接注入仍被拒
+  const py = engine.runWorkspaceCommand("python3 -c 'print(6*7)'");
+  const pyRes = await py;
+  check(
+    "21a python3 白名單可執行",
+    pyRes.code === 0 && pyRes.output.includes("42"),
+    pyRes.output.slice(0, 60),
+  );
+  const gr = await engine.runWorkspaceCommand("grep -c calendar src/tools/agent-loop.ts");
+  check(
+    "21b grep 白名單可執行",
+    gr.code === 0 && Number(gr.output.trim()) > 0,
+    gr.output.slice(0, 60),
+  );
+  const dn = await engine.runWorkspaceCommand("ls; rm -rf /tmp");
+  check(
+    "21c 串接注入仍被拒",
+    dn.code !== 0 || dn.output.includes("不在白名單") || dn.output.includes("危險"),
+    dn.output.slice(0, 80),
+  );
+
   console.log(failures === 0 ? "E2E_PASS" : `E2E_FAILED (${failures} failures)`);
   app.quit();
   setTimeout(() => process.exit(failures === 0 ? 0 : 1), 800);
