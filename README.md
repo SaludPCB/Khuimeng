@@ -18,33 +18,24 @@ cross-verified with a **dual gate** (Viewer `approve` + Tester `pass`) before an
 ## 📐 Why: the `9.11` vs `9.2` case
 
 Small models flip on `9.11` vs `9.2` surprisingly often (a version-number reflex: `11 > 2`).
-Here is what the pipeline does about it — real transcript from the app:
+Here is a real session from the app — ask, then demand proof:
 
-```
-你：9.11 和 9.2 哪一個大
-Coder（4B 小模型）：9.2 比較大。
-  比較方式：把小數位對齊看
-  • 9.2 = 9.20　• 9.11 = 9.11
-  十位、個位都一樣，看十分位：2 > 1，所以 9.2 > 9.11。
+![Coder answers 9.11 vs 9.2](./docs/screenshots/911-coder-answer.png)
 
-你：對嗎
-Viewer（另一個模型家族）：是的，Coder 的回答正確。
-  審查報告：判定 approve · 被審查內容：數值比較「9.11 與 9.2 哪一個大」
+Then ask it to *actually verify* — Coder writes the script and runs it **as a tool call**:
 
-你：你可以測看看嗎
-Tester：寫了 tmp-verify.mjs 並真的執行：
-  const a = 9.2, b = 9.11;
-  console.log(a > b ? '9.2 larger' : '9.11 larger');   // → 9.2 larger
-  驗收報告：verdict pass（經實測/數值對齊驗證，9.2 > 9.11 成立）
-```
+![Tool verification: write_file verify.js, run node verify.js](./docs/screenshots/911-tool-verification.png)
 
 Two things to notice:
 
-1. **Verdicts are backed by execution, not vibes** — Tester didn't *say* "correct",
-   it wrote a script, ran it, and reported the actual output.
-2. **When the small model *does* flip** (same 4B model historically answered `9.11 > 9.2`
-   three out of three times in our tests), the Viewer from a *different model family*
-   catches it and sends it back — that's the whole point of cross-model heterogeneity.
+1. **Verdicts are backed by execution, not vibes** — the 🔧 tool steps (`write_file`,
+   `run node verify.js`) are real process activity, and the answer quotes the actual
+   script output.
+2. **When the model *does* flip** (a 4B variant of this family historically answered
+   `9.11 > 9.2` three out of three times in our tests), the **Viewer seat from a
+   different model family** catches it and sends it back — that's the whole point of
+   cross-model heterogeneity. Summon a review anytime (`/viewer`), and nothing ships
+   until both gates say yes.
 
 The seats are deliberately **different model families** (you can route each seat to any
 provider: NVIDIA NIM, OpenAI, Anthropic, Google, DeepSeek, or any OpenAI-compatible
