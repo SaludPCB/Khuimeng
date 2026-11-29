@@ -20,10 +20,8 @@ describe("loadSeats：真實 seats.yaml 消費", () => {
       expect(s.seats[role]?.system_prompt_file).toBe(`agents/${role}.md`);
     }
     const models = ["coder", "viewer", "tester"].map((r) => s.seats[r]!.model);
-    // 目錄實測（2026-10-24）：寫手 DeepSeek（思考開銷小）／審查驗收 MiniMax；寫手與審查跨家族
-    expect(models[0]).toContain("deepseek");
-    expect(models[1]).toContain("minimax");
-    expect(models[2]).toContain("minimax");
+    // 模型會隨使用者熱切換並寫回 seats.yaml——不寫死家族，只驗「三席齊備且結構有效」
+    models.forEach((m) => expect(m.length).toBeGreaterThan(0));
     expect(s.fallback.provider).toBe("nvidia");
   });
 

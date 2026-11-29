@@ -34,7 +34,9 @@ describe("白名單與危險樣式", () => {
     expect(isAllowedCommand("node verify.mjs")).toBe(true);
     expect(isAllowedCommand("git diff HEAD")).toBe(true);
     expect(isAllowedCommand("cat index.html")).toBe(true);
-    expect(isAllowedCommand("python evil.py")).toBe(false);
+    // python 已入白名單（2026-11-29 擴充）；不在白名單的例子改用其他
+    expect(isAllowedCommand("python evil.py")).toBe(true);
+    expect(isAllowedCommand("rm -rf x")).toBe(false);
     expect(isAllowedCommand("curl http://x")).toBe(false);
   });
 
@@ -135,7 +137,7 @@ describe("工具協定：run", () => {
     const cwd = tmp();
     let fedBack = "";
     const replies = [
-      "<<<TOOL run cmd=python x.py\nTOOL>>>",
+      "<<<TOOL run cmd=coffee brew x.py\nTOOL>>>",
       "---\nrole: coder\niteration: 1\ndepends_on: []\ntarget_files: []\nverdict: na\n---\n\nok",
     ];
     const agent = {
