@@ -1,0 +1,55 @@
+name: Release
+
+# 打 tag（v*）或在 Actions 頁手動觸發：build → bundle → DMG/zip → GitHub Release
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            app/package-lock.json
+
+      - name: Install deps
+        run: |
+          npm ci
+          cd app && npm ci
+
+      - name: Rebuild node-pty for Electron ABI
+        run: cd app && npx @electron/rebuild -f -w node-pty
+
+      - name: Build
+        run: cd app && npm run build
+
+      - name: Bundle macOS app
+        run: cd app && bash scripts/bundle-macos.sh
+
+      - name: Package zip + DMG
+        run: |
+          cd app/release
+          ditto -c -k --sequesterRsrc --keepParent "Khuimeng Harness.app" "Khuimeng-Harness-macOS.zip"
+          mkdir -p dmg-src
+          cp -R "Khuimeng Harness.app" dmg-src/
+          ln -s /Applications dmg-src/Applications
+          hdiutil create -volname "Khuimeng Harness" -srcfolder dmg-src -ov -format UDZO "Khuimeng-Harness-macOS.dmg"
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            app/release/Khuimeng-Harness-macOS.zip
+            app/release/Khuimeng-Harness-macOS.dmg
+          generate_release_notes: true
