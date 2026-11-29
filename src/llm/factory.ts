@@ -38,6 +38,13 @@ export function createProvider(
             baseUrl: baseUrl ?? NVIDIA_BASE_URL,
           })
         : undefined;
+    case "local":
+      // 本地模型（LM Studio／Ollama／vLLM…）：OpenAI 相容端點，不需 API key
+      return new OpenAICompatProvider({
+        name: "local",
+        apiKey: apiKey ?? process.env.LOCAL_API_KEY ?? "local",
+        baseUrl: baseUrl ?? process.env.LOCAL_BASE_URL ?? "http://127.0.0.1:1234/v1",
+      });
     case "google":
       return apiKey || process.env.GOOGLE_API_KEY
         ? new GoogleProvider(apiKey ?? process.env.GOOGLE_API_KEY!)

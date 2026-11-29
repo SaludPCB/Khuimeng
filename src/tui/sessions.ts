@@ -74,6 +74,31 @@ export function loadSession(sessionsDir: string, name: string): SessionData | nu
   }
 }
 
+/** 暫態系統訊息的 tag——每次操作重新產生、或只是即時活動紀錄，不應留在歷史裡 */
+const TRANSIENT_TAGS = new Set(["workspaceSwitched", "autoResumed", "toolStep"]);
+/** 舊版存檔沒有 tag——用文字前綴相容過濾（中英兩語＋工具步驟） */
+const TRANSIENT_PREFIXES = [
+  "已切換工作區：",
+  "Workspace switched:",
+  "已自動續跑",
+  "Auto-resumed",
+  "🔧 ",
+];
+
+/**
+ * 濾掉「暫態」系統訊息後再灌回畫面。
+ * 這類訊息每次操作都會重新產生（切換工作區的「已切換工作區：…」、啟動時的「已自動續跑…」），
+ * 若隨 session 存檔又原樣載回，會在歷史裡不斷累積重複——載入時統一剝掉。
+ * 辨識方式：tag 標記（新存檔）＋舊版無 tag 的文字前綴（相容既有 session 檔）。
+ */
+export function stripTransientMessages(messages: TuiMessage[]): TuiMessage[] {
+  return messages.filter((m) => {
+    if (m.kind !== "system") return true;
+    if (m.tag && TRANSIENT_TAGS.has(m.tag)) return false;
+    return !TRANSIENT_PREFIXES.some((p) => m.text.startsWith(p));
+  });
+}
+
 export function listSessions(sessionsDir: string): SessionSummary[] {
   let files: string[] = [];
   try {

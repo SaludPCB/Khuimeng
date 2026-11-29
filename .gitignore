@@ -8,6 +8,7 @@ reports/
 dist/
 build/
 *.tsbuildinfo
+app/release/
 
 # 4. 敏感 API 金鑰（絕對不能外流）
 .env
@@ -43,3 +44,9 @@ npm-debug.log*
 
 # 10. 推廣貼文草稿（本機用，不進版控）
 post/
+
+# 11. 本機外部連結（符號連結不進版控）
+saludpcb
+
+configs/providers.json
+configs/app.json

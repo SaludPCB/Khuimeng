@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { stringify } from "yaml";
 import { createProvider, type ProviderRegistry } from "../llm/factory";
-import type { SeatConfig, SeatsConfig } from "../agent/seat-loader";
+import { patchSeatInYaml, type SeatConfig, type SeatsConfig } from "../agent/seat-loader";
 import { parseRoleMarkdown } from "../agent/role-loader";
 import { BaseAgent } from "../agent/base-agent";
 import {
@@ -25,14 +25,23 @@ import {
   rollback as sandboxRollback,
   sandboxDiff,
 } from "../tools/sandbox";
-import type { ApprovalMode } from "../tools/approval";
+import {
+  ApprovalGate,
+  type ApprovalMode,
+  type ApprovalRequest,
+  type AskFn,
+} from "../tools/approval";
+import { makeFileTools } from "../tools/file-tools";
+import { NATIVE_TOOLS, runAgentLoop } from "../tools/agent-loop";
 import { loadSkills, renderSkillsPrompt, skillsForRole } from "../agent/skills";
+import { timeLine } from "../agent/time-context";
 import {
   isValidSessionName,
   listSessions,
   loadSession,
   renameSessionFile,
   saveSession,
+  stripTransientMessages,
 } from "./sessions";
 
 // ── 訊息模型 ──────────────────────────────────────────────────
@@ -44,6 +53,8 @@ export interface TuiMessage {
   text: string;
   /** 附加摘要行（如 verdict／報告檔名） */
   meta?: string;
+  /** 系統訊息的穩定標籤（如 workspaceSwitched）——載入歷史時據此濾掉暫態訊息 */
+  tag?: string;
 }
 
 export type SpeakerRole = "user" | "coder" | "viewer" | "tester";
@@ -184,8 +195,10 @@ export interface TuiContext {
   /** 目前 session 名（自動存檔於 sessionsDir/<name>.json） */
   session: { name: string };
   repoRoot: string;
-  /** 行動權限模式（/task --sandbox 的工具門） */
+  /** 行動權限模式（所有工具呼叫的門；含一般聊天） */
   approvalMode: ApprovalMode;
+  /** 當前工作區（聊天模式的工具根目錄；未提供時用 repoRoot） */
+  workspace?: string;
   /** 互動詢問（App 注入；ask/semi 模式顯示 y/a/n 確認） */
   askApproval?: (detail: string) => Promise<"yes" | "always" | "no">;
   /** 本輪執行的取消控制器（App 注入；ESC 觸發 abort） */
@@ -244,6 +257,53 @@ export function invalidateAgentCache(): void {
   agentCache.clear();
 }
 
+/**
+ * 任何對話都是真 agent：聊天與召喚都走 agent-loop（工具＋權限門）。
+ * 權限矩陣與管道一致：coder 可寫可跑、tester 可讀可跑禁寫、viewer 唯讀。
+ * 根目錄＝當前工作區（ctx.workspace），write/run 一律經 approval 門。
+ */
+function chatTools(ctx: TuiContext, role: PipelineRole) {
+  const cwd = resolve(ctx.workspace ?? ctx.repoRoot);
+  const file = makeFileTools({ sandboxDir: cwd, repoRoot: cwd });
+  const ask: AskFn | undefined = ctx.askApproval
+    ? async (req: ApprovalRequest) => ctx.askApproval!(req.detail)
+    : undefined;
+  let gate: ApprovalGate;
+  if (role === "coder") {
+    gate = new ApprovalGate({ mode: ctx.approvalMode, ask });
+  } else if (role === "tester") {
+    // tester：禁寫、可跑（跑的門隨 approval）
+    const filterAsk: AskFn = ask
+      ? async (req) => (req.op === "write_file" ? "no" : ask(req))
+      : async () => "no";
+    gate = new ApprovalGate(
+      ctx.approvalMode === "auto"
+        ? { mode: "auto", ask: filterAsk }
+        : { mode: "semi", ask: filterAsk },
+    );
+  } else {
+    // viewer：唯讀審查——寫入/執行一律拒絕
+    gate = new ApprovalGate({ mode: "semi", ask: async () => "no" });
+  }
+  return {
+    file,
+    gate,
+    runCwd: role === "viewer" ? undefined : cwd,
+    searchRoot: cwd,
+    maxSteps: role === "viewer" ? 16 : 28,
+  };
+}
+
+/** 工具步驟即時顯示（tag=transient：載入歷史時剝掉，不污染 session） */
+function logToolStep(ctx: TuiContext, desc: string): void {
+  ctx.messages.push({ kind: "system", text: `🔧 ${desc}`, tag: "toolStep" });
+  ctx.emit();
+}
+
+/** 聊天收尾指令：自然語言回答，不要輸出報告 frontmatter */
+const CHAT_FINAL_INSTRUCTION =
+  "請依結果繼續（可再呼叫工具）。全部完成後，用自然語言直接回答使用者——不要輸出 --- frontmatter 報告格式。";
+
 /** 角色名解析：全名或簡寫（cai/vai/tai，大小寫不拘）→ PipelineRole；非法回 null */
 export function normalizeRole(input: string): PipelineRole | null {
   const v = input.trim().toLowerCase();
@@ -253,13 +313,14 @@ export function normalizeRole(input: string): PipelineRole | null {
   return null;
 }
 
-/** 供應商對應的環境變數（/provider 提示用） */
+/** 供應商對應的環境變數（/provider 提示用；local＝本地端點，不需 key） */
 export const PROVIDER_ENV: Record<string, string> = {
   nvidia: "NVIDIA_API_KEY",
   openai: "OPENAI_API_KEY",
   anthropic: "ANTHROPIC_API_KEY",
   google: "GOOGLE_API_KEY",
   deepseek: "DEEPSEEK_API_KEY",
+  local: "",
 };
 
 // ── 報告徵求（單棒觸發：viewer／tester） ──────────────────────
@@ -296,7 +357,9 @@ function persistReport(
     ctx.reportsDir,
     `${role}_${String(fm.iteration).padStart(2, "0")}_tui-chat_tui.md`,
   );
-  writeFileSync(file, `---\n${stringify(fm)}---\n\n${body}\n`, "utf-8");
+  // 標記產生此報告的 session，供 app 報告分頁按 session 篩選
+  const fmOut: ReportFrontmatter = { ...fm, session: ctx.session.name };
+  writeFileSync(file, `---\n${stringify(fmOut)}---\n\n${body}\n`, "utf-8");
   return file.split("/").pop() ?? file;
 }
 
@@ -361,15 +424,19 @@ async function summonRole(ctx: TuiContext, role: "viewer" | "tester"): Promise<v
         say(ctx, "error", t("seatUnavailable", { role }));
         return;
       }
-      const raw = await agent.speak(
-        [
-          {
-            role: "user",
-            content: `以下是任務對話紀錄（審查對象＝Coder 的最新產出）：\n\n${digest}\n\n${reportInstruction(role, iteration)}`,
-          },
-        ],
+      // 召喚也是 agent：viewer 唯讀、tester 可讀可跑（禁寫），工具呼叫全部走權限門
+      const tools = chatTools(ctx, role);
+      const raw = await runAgentLoop(agent, {
+        initialUser: `以下是任務對話紀錄（審查對象＝Coder 的最新產出）：\n\n${digest}\n\n${reportInstruction(role, iteration)}\n\n${t("toolSpec")}`,
+        file: tools.file,
+        gate: tools.gate,
+        runCwd: tools.runCwd,
+        searchRoot: tools.searchRoot,
+        maxSteps: tools.maxSteps,
+        nativeTools: NATIVE_TOOLS,
         signal,
-      );
+        onTool: (desc) => logToolStep(ctx, desc),
+      });
       const md = normalizeReport(raw) ?? raw;
       ({ fm, body } = parseReport(md));
       if (fm.role !== role) {
@@ -408,7 +475,26 @@ async function chatWithRole(ctx: TuiContext, role: PipelineRole, text: string): 
         say(ctx, "error", t("seatUnavailable", { role }));
         return;
       }
-      reply = await agent.speak(buildTranscriptFor(ctx.chat, role), signal);
+      // 一句話也要是真 agent：歷史＋本次問題進 agent-loop，可用檔案/指令工具
+      const transcript = buildTranscriptFor(ctx.chat, role);
+      const last = transcript[transcript.length - 1];
+      const tools = chatTools(ctx, role);
+      reply = await runAgentLoop(agent, {
+        history: transcript.slice(0, -1),
+        // 時間同時塞進 user 訊息開頭——小模型對 user turn 的遵從度最高
+        initialUser: `${timeLine()}\n\n${
+          last?.role === "user" ? last.content : text
+        }\n\n${t("toolSpec")}\n\n若不需要工具就直接回答；需要查證或動手時再用工具。`,
+        file: tools.file,
+        gate: tools.gate,
+        runCwd: tools.runCwd,
+        searchRoot: tools.searchRoot,
+        maxSteps: tools.maxSteps,
+        nativeTools: NATIVE_TOOLS,
+        signal,
+        onTool: (desc) => logToolStep(ctx, desc),
+        finalInstruction: CHAT_FINAL_INSTRUCTION,
+      });
     }
     ctx.chat.push({ role, content: reply });
     say(ctx, role, reply);
@@ -440,6 +526,7 @@ async function runTask(ctx: TuiContext, taskInput: string): Promise<void> {
       agentsDir: ctx.agentsDir,
       reportsDir: ctx.reportsDir,
       signature: "tui",
+      sessionName: ctx.session.name,
       sandbox,
       repoRoot: ctx.repoRoot,
       approval: sandbox
@@ -506,6 +593,12 @@ export async function executeCommand(ctx: TuiContext, input: string): Promise<vo
         return;
       }
       (ctx.seats.seats[cmd.role] as SeatConfig).model = cmd.model;
+      // 寫回 seats.yaml——重啟後保留（原本只改記憶體會回舊值）
+      if (!ctx.mock) {
+        patchSeatInYaml(resolve(ctx.repoRoot, "configs/seats.yaml"), cmd.role, {
+          model: cmd.model,
+        });
+      }
       invalidateAgentCache();
       say(ctx, "system", t("modelSwitched", { role: cmd.role, model: cmd.model }));
       return;
@@ -517,13 +610,20 @@ export async function executeCommand(ctx: TuiContext, input: string): Promise<vo
         return;
       }
       cmd.role = providerRole;
-      if (!PROVIDER_ENV[cmd.provider]) {
+      // local 的值是空字串（不需 key）——用 in 判定而非 truthiness
+      if (!(cmd.provider in PROVIDER_ENV)) {
         say(ctx, "error", t("providerInvalid"));
         return;
       }
       const seat = ctx.seats.seats[cmd.role] as SeatConfig;
       seat.provider = cmd.provider as SeatConfig["provider"];
       if (cmd.baseUrl) seat.base_url = cmd.baseUrl;
+      if (!ctx.mock) {
+        patchSeatInYaml(resolve(ctx.repoRoot, "configs/seats.yaml"), cmd.role, {
+          provider: cmd.provider,
+          ...(cmd.baseUrl ? { base_url: cmd.baseUrl } : {}),
+        });
+      }
       invalidateAgentCache();
       say(
         ctx,
@@ -744,7 +844,8 @@ export async function executeCommand(ctx: TuiContext, input: string): Promise<vo
       ctx.chat.length = 0;
       ctx.chat.push(...data.chat);
       ctx.messages.length = 0;
-      ctx.messages.push(...data.messages);
+      // 濾掉舊的暫態系統訊息（如「已切換工作區」）——每次操作都會重新產生，不濾會累積重複
+      ctx.messages.push(...stripTransientMessages(data.messages));
       ctx.session.name = name;
       say(ctx, "system", t("sessionResumed", { name, n: Math.floor(data.chat.length / 2) }));
       return;

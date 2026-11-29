@@ -10,7 +10,7 @@ import {
 } from "../tools/sandbox";
 import { makeFileTools } from "../tools/file-tools";
 import { ApprovalGate, type ApprovalMode, type AskFn } from "../tools/approval";
-import { runAgentLoop } from "../tools/agent-loop";
+import { NATIVE_TOOLS, runAgentLoop } from "../tools/agent-loop";
 import { loadSkills, renderSkillsPrompt, skillsForRole } from "../agent/skills";
 import { createProvider, type ProviderRegistry } from "../llm/factory";
 import type { SeatConfig, SeatsConfig } from "../agent/seat-loader";
@@ -35,6 +35,8 @@ export interface ReportFrontmatter {
   depends_on: string[];
   target_files: string[];
   verdict: Verdict;
+  /** 產生此報告的 session 名（互動殼寫入；CLI/舊報告無此欄） */
+  session?: string;
 }
 
 export type ValidationResult =
@@ -180,6 +182,8 @@ export interface ReportPipelineOptions {
   /** 中途取消（ESC）——貫通所有 LLM 呼叫 */
   signal?: AbortSignal;
   log?: (line: string) => void;
+  /** 產生此報告的 session 名（互動殼 TUI/app 傳入；CLI 無 session 可省）——寫進報告 frontmatter 供追溯 */
+  sessionName?: string;
 }
 
 export class ReportPipeline {
@@ -196,6 +200,7 @@ export class ReportPipeline {
   private readonly repoRoot: string;
   private readonly approval?: { mode: ApprovalMode; ask?: AskFn };
   private readonly signal?: AbortSignal;
+  private readonly sessionName?: string;
   private sandboxInfo?: SandboxInfo;
 
   constructor(opts: ReportPipelineOptions) {
@@ -222,6 +227,7 @@ export class ReportPipeline {
     this.repoRoot = opts.repoRoot ?? process.cwd();
     this.approval = opts.approval;
     this.signal = opts.signal;
+    this.sessionName = opts.sessionName;
     this.log = opts.log ?? (() => {});
     if (!this.mock && !this.registry) {
       throw new Error(t("needRegistry"));
@@ -453,7 +459,9 @@ export class ReportPipeline {
       gate,
       signal: this.signal,
       runCwd: this.sandboxInfo.dir,
+      searchRoot: this.sandboxInfo.dir,
       maxSteps: toolBudget,
+      nativeTools: NATIVE_TOOLS,
       onTool: (desc) => this.log(`  🔧 ${desc}`),
     });
   }
@@ -471,7 +479,10 @@ export class ReportPipeline {
       this.reportsDir,
       `${role}_${String(iteration).padStart(2, "0")}_${slug}_${this.signature}.md`,
     );
-    writeFileSync(file, `---\n${stringify(fm)}---\n\n${body}\n`, "utf-8");
+    const fmOut: ReportFrontmatter = this.sessionName
+      ? { ...fm, session: this.sessionName }
+      : fm;
+    writeFileSync(file, `---\n${stringify(fmOut)}---\n\n${body}\n`, "utf-8");
     return file;
   }
 }

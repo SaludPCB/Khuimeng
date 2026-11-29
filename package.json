@@ -11,7 +11,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "dev": "tsx examples/mvp-debate.ts",
+    "dev": "cd app && node scripts/dev.mjs",
     "start": "tsx bin/cli.ts",
     "pipeline": "tsx bin/cli.ts",
     "typecheck": "tsc --noEmit",
@@ -21,9 +21,10 @@
   },
   "dependencies": {
     "ink": "^8.0.0",
+    "lunar-javascript": "^1.7.8",
     "react": "^19.3.1",
-    "yaml": "^2.5.0",
-    "tsx": "^4.23.5"
+    "tsx": "^4.23.5",
+    "yaml": "^2.5.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

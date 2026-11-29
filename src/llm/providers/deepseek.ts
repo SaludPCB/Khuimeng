@@ -3,6 +3,7 @@ import { withRetry } from "../retry";
 
 export class DeepSeekProvider implements LLMProvider {
   readonly name = "deepseek" as const;
+  readonly supportsTools = true;
 
   constructor(
     private readonly apiKey: string,
@@ -22,21 +23,48 @@ export class DeepSeekProvider implements LLMProvider {
           messages: req.messages,
           temperature: req.temperature ?? 0.7,
           max_tokens: req.maxTokens,
+          ...(req.tools?.length
+            ? {
+                tools: req.tools.map((tool) => ({
+                  type: "function",
+                  function: {
+                    name: tool.name,
+                    description: tool.description,
+                    parameters: tool.parameters,
+                  },
+                })),
+                tool_choice: "auto",
+              }
+            : {}),
         }),
       });
       if (!r.ok) {
         throw new Error(`DeepSeek API error ${r.status}: ${await r.text()}`);
       }
       return r.json() as Promise<{
-        choices?: { message?: { content?: string } }[];
+        choices?: {
+          message?: {
+            content?: string;
+            tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[];
+          };
+        }[];
         usage?: { prompt_tokens?: number; completion_tokens?: number };
       }>;
     });
 
+    const message = res.choices?.[0]?.message;
+    const toolCalls = (message?.tool_calls ?? [])
+      .filter((tc) => tc.function?.name)
+      .map((tc, i) => ({
+        id: tc.id ?? `call_${i}`,
+        name: tc.function!.name!,
+        arguments: tc.function?.arguments ?? "{}",
+      }));
     return {
-      content: res.choices?.[0]?.message?.content ?? "",
+      content: message?.content ?? "",
       model: req.model,
       provider: this.name,
+      ...(toolCalls.length > 0 ? { toolCalls } : {}),
       usage: {
         inputTokens: res.usage?.prompt_tokens,
         outputTokens: res.usage?.completion_tokens,

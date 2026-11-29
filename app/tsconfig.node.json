@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "noEmit": true
+  },
+  "include": [
+    "main/**/*.ts",
+    "shared/**/*.ts",
+    "scripts/**/*.mjs",
+    "vite.config.ts",
+    "../src/types/**/*.d.ts"
+  ]
+}

@@ -1,6 +1,12 @@
-import type { LLMProvider } from "../llm/types";
+import type {
+  ChatMessage,
+  LLMProvider,
+  LLMResponse,
+  ToolDefinition,
+} from "../llm/types";
 import type { AgentRole } from "./role-loader";
 import type { SeatConfig } from "./seat-loader";
+import { timeContext } from "./time-context";
 
 export class BaseAgent {
   readonly name: string;
@@ -28,12 +34,44 @@ export class BaseAgent {
     return this.seat.provider;
   }
 
+  /** provider 是否支援 native tool calling（不支援時走上層的文字協議） */
+  get supportsTools(): boolean {
+    return this.provider.supportsTools === true;
+  }
+
+  /**
+   * native tool calling 回合：送 tools schema，模型回傳結構化 tool_calls。
+   * system prompt（時間＋角色＋skills）照舊在每次呼叫時注入。
+   */
+  async speakNative(
+    messages: ChatMessage[],
+    tools: ToolDefinition[],
+    signal?: AbortSignal,
+  ): Promise<LLMResponse> {
+    const system: ChatMessage = {
+      role: "system",
+      content: `${timeContext()}\n\n${this.role.systemPrompt}`,
+    };
+    return this.provider.complete({
+      model: this.seat.model,
+      messages: [system, ...messages],
+      temperature: 0.7,
+      maxTokens: 32000,
+      signal,
+      tools,
+    });
+  }
+
   async speak(
     transcript: { role: "user" | "assistant"; content: string }[],
     signal?: AbortSignal,
   ): Promise<string> {
     const messages = [
-      { role: "system" as const, content: this.role.systemPrompt },
+      // 每次呼叫注入「現在時間」——放在最前面並寫出答案句（小模型才不會反射性拒答）
+      {
+        role: "system" as const,
+        content: `${timeContext()}\n\n${this.role.systemPrompt}`,
+      },
       ...transcript,
     ];
     const res = await this.provider.complete({
