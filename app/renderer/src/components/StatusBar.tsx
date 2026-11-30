@@ -1,4 +1,5 @@
 import type { StatusState } from "../App";
+import { ui } from "../ui-i18n";
 
 export function StatusBar({ status }: { status: StatusState }) {
   const seatsLine = status.seats
@@ -15,7 +16,7 @@ export function StatusBar({ status }: { status: StatusState }) {
       <span className="sb-item">{seatsLine}</span>
       <span className="sb-flex" />
       <span className="sb-item">session：{status.sessionName}</span>
-      <span className="sb-item dim">Khuimeng Harness v{status.version}</span>
+      <span className="sb-item dim">{ui("appName")} v{status.version}</span>
     </footer>
   );
 }

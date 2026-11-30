@@ -87,6 +87,7 @@ export function App() {
           break;
         case "status":
           setUiLang(e.lang as UiLang); // 先同步 UI 字串語言，再觸發重繪
+          document.title = ui("appName"); // 視窗標題跟隨語言（三體動工／Khuimeng Harness）
           setStatus({
             cwd: e.cwd,
             mock: e.mock,

@@ -1,4 +1,4 @@
-# Khuimeng Harness（三體動工）
+# 三體動工（Khuimeng Harness）
 
 [English](./README.md)
 
