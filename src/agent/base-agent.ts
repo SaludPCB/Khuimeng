@@ -6,6 +6,7 @@ import type {
 } from "../llm/types";
 import type { AgentRole } from "./role-loader";
 import type { SeatConfig } from "./seat-loader";
+import { t } from "../i18n";
 import { timeContext } from "./time-context";
 
 export class BaseAgent {
@@ -40,21 +41,33 @@ export class BaseAgent {
   }
 
   /**
+   * 系統提示詞＝時間＋身分＋角色（＋skills）。
+   * 身分行寫明這個席位實際使用的模型：小模型沒有可靠的自我認知，不講就會憑訓練資料亂猜
+   * （實測 4B 模型在角色提示詞下 4/4 自稱 Kimi，換個提示詞又自稱 GLM）。
+   */
+  private systemMessage(): ChatMessage {
+    return {
+      role: "system",
+      content: [
+        timeContext(),
+        t("identityLine", { model: this.seat.model, provider: this.seat.provider, role: this.name }),
+        this.role.systemPrompt,
+      ].join("\n\n"),
+    };
+  }
+
+  /**
    * native tool calling 回合：送 tools schema，模型回傳結構化 tool_calls。
-   * system prompt（時間＋角色＋skills）照舊在每次呼叫時注入。
+   * system prompt（時間＋身分＋角色＋skills）照舊在每次呼叫時注入。
    */
   async speakNative(
     messages: ChatMessage[],
     tools: ToolDefinition[],
     signal?: AbortSignal,
   ): Promise<LLMResponse> {
-    const system: ChatMessage = {
-      role: "system",
-      content: `${timeContext()}\n\n${this.role.systemPrompt}`,
-    };
     return this.provider.complete({
       model: this.seat.model,
-      messages: [system, ...messages],
+      messages: [this.systemMessage(), ...messages],
       temperature: 0.7,
       maxTokens: 32000,
       signal,
@@ -66,14 +79,7 @@ export class BaseAgent {
     transcript: { role: "user" | "assistant"; content: string }[],
     signal?: AbortSignal,
   ): Promise<string> {
-    const messages = [
-      // 每次呼叫注入「現在時間」——放在最前面並寫出答案句（小模型才不會反射性拒答）
-      {
-        role: "system" as const,
-        content: `${timeContext()}\n\n${this.role.systemPrompt}`,
-      },
-      ...transcript,
-    ];
+    const messages = [this.systemMessage(), ...transcript];
     const res = await this.provider.complete({
       model: this.seat.model,
       messages,

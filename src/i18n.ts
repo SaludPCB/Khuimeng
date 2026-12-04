@@ -131,6 +131,10 @@ const ZH = {
   retryResend: "重送最後提問…",
   mockRoleReply:
     "（mock 模式）{role} 收到：「{text}」\n這是模擬回覆——real 模式下為 {role} 的真實回應。",
+  identityLine:
+    "【身分】你是模型「{model}」（供應商：{provider}），在 Khuimeng Harness 的「{role}」席位服務。" +
+    "被問到你是什麼模型，就照這一行回答；開發單位只在你確定時才說，不確定就說不知道。" +
+    "不要自稱其他模型或其他公司的產品。",
   toolSpec:
     "你可以使用檔案工具（沙箱內）：\n" +
     "寫入：先單獨一行 \"<<<TOOL write_file path=相對路徑\"，下一行起是完整檔案內容，最後單獨一行 \"TOOL>>>\"。\n" +
@@ -332,6 +336,10 @@ const EN: Record<MsgKey, string> = {
   retryResend: "Resending last question…",
   mockRoleReply:
     "(mock mode) {role} received: \"{text}\"\nSimulated reply — real {role} response in real mode.",
+  identityLine:
+    "【Identity】You are the model \"{model}\" (provider: {provider}), serving as the \"{role}\" seat in Khuimeng Harness. " +
+    "When asked which model you are, answer from this line. Name the developer only if you are certain; otherwise say you don't know. " +
+    "Never claim to be a different model or another company's product.",
   toolSpec:
     "You can use file tools (inside the sandbox):\n" +
     "Write: a lone line \"<<<TOOL write_file path=<rel-path>\" then the full file content, ended by a lone \"TOOL>>>\" line.\n" +
