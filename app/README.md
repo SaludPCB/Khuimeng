@@ -11,7 +11,7 @@ cd app
 npm install
 npm run dev -- --mock   # mock 模式（免 API key，建議第一次先跑這個）
 npm run dev             # real 模式（讀上層 .env 的 API key）
-npm run build && npm start   # 生產模式（載入 dist/renderer）
+npm start                     # 正式啟動：開啟 release/Khuimeng Harness.app（選單列顯示 Khuimeng Harness，不是 Electron）
 ```
 
 ## 架構

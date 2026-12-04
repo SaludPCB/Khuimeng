@@ -98,7 +98,8 @@ seats:
 
 ```bash
 npm install && cd app && npm install
-cd app && npm run build && npx electron .        # 從原始碼跑桌面版
+cd app && npm start                             # 建置＋啟動 app（顯示為「Khuimeng Harness」）
+cd app && npm run dev                           # 開發迴圈（熱重載；視窗會叫做 Electron）
 cd app && npm run e2e                            # 無頭端到端測試
 npm test                                         # vitest（協議·席位·工具）
 bash app/scripts/bundle-macos.sh                 # 打包 Khuimeng Harness.app
