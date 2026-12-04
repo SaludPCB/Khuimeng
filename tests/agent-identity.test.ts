@@ -23,7 +23,7 @@ function captureProvider(): { provider: LLMProvider; requests: LLMRequest[] } {
 const role: AgentRole = { name: "coder", file: "agents/coder.md", systemPrompt: "你是 Coder。" };
 const seat: SeatConfig = { provider: "nvidia", model: "nvidia/nemotron-3-ultra-550b-a55b" };
 
-// 小模型沒有可靠的自我認知：不講它是誰就會亂猜（實測 4B 模型在角色提示詞下自稱 Kimi／GLM）。
+// 模型不一定知道自己是誰：不講它就會亂猜（實測 Nemotron 3 Ultra 550B 在角色提示詞下自稱 Kimi／GLM）。
 // 每一種呼叫方式的 system 訊息都必須寫明這個席位實際的模型與供應商。
 describe("BaseAgent 系統提示詞的身分行", () => {
   it("speak：system 訊息含席位模型、供應商、角色提示詞", async () => {

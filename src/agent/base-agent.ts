@@ -42,8 +42,8 @@ export class BaseAgent {
 
   /**
    * 系統提示詞＝時間＋身分＋角色（＋skills）。
-   * 身分行寫明這個席位實際使用的模型：小模型沒有可靠的自我認知，不講就會憑訓練資料亂猜
-   * （實測 4B 模型在角色提示詞下 4/4 自稱 Kimi，換個提示詞又自稱 GLM）。
+   * 身分行寫明這個席位實際使用的模型：不講，模型就會憑訓練分布亂猜自己的身分
+   * （實測 Nemotron 3 Ultra 550B 在角色提示詞下 4/4 自稱 Kimi，換個提示詞又自稱 GLM）。
    */
   private systemMessage(): ChatMessage {
     return {

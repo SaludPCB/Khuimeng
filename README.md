@@ -17,8 +17,10 @@ cross-verified with a **dual gate** (Viewer `approve` + Tester `pass`) before an
 
 ## 📐 Why: the `9.11` vs `9.2` case
 
-Small models flip on `9.11` vs `9.2` surprisingly often (a version-number reflex: `11 > 2`).
-Here is a real session from the app — ask, then demand proof:
+Small models flip on `9.11` vs `9.2` surprisingly often — Nemotron 3.5 Bolt E4B answered
+`9.11 > 9.2` 20 out of 20 times in our runs (a version-number reflex: `11 > 2`).
+Here is a real session from the app, with the 550B-parameter Coder (Nemotron 3 Ultra) —
+ask, then demand proof:
 
 ![Coder answers 9.11 vs 9.2](./docs/screenshots/911-coder-answer.png)
 
@@ -31,11 +33,11 @@ Two things to notice:
 1. **Verdicts are backed by execution, not vibes** — the 🔧 tool steps (`write_file`,
    `run node verify.js`) are real process activity, and the answer quotes the actual
    script output.
-2. **When the model *does* flip** (a 4B variant of this family historically answered
-   `9.11 > 9.2` three out of three times in our tests), the **Viewer seat from a
-   different model family** catches it and sends it back — that's the whole point of
-   cross-model heterogeneity. Summon a review anytime (`/viewer`), and nothing ships
-   until both gates say yes.
+2. **When the model *does* flip** — route the Coder seat to the small Bolt E4B and it
+   keeps answering `9.11 > 9.2`; even the 550B Coder has flipped in a real session —
+   the **Viewer seat from a different model family** catches it and sends it back.
+   That's the whole point of cross-model heterogeneity. Summon a review anytime
+   (`/viewer`), and nothing ships until both gates say yes.
 
 The seats are deliberately **different model families** (you can route each seat to any
 provider: NVIDIA NIM, OpenAI, Anthropic, Google, DeepSeek, or any OpenAI-compatible
