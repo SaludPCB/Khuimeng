@@ -134,7 +134,14 @@ const ZH = {
   identityLine:
     "【身分】你是模型「{model}」（供應商：{provider}），在 Khuimeng Harness 的「{role}」席位服務。" +
     "被問到你是什麼模型，就照這一行回答；開發單位只在你確定時才說，不確定就說不知道。" +
-    "不要自稱其他模型或其他公司的產品。",
+    "不要自稱其他模型或其他公司的產品。對話紀錄中若曾出現你自稱其他模型或其他公司，那是錯的——" +
+    "一律以這一行為準，直接說出正確的模型名稱。",
+  identityHistoryNote:
+    "[先前的回答誤稱自己是其他模型——那是錯的；實際上是「{model}」（供應商：{provider}）]",
+  identityCorrection:
+    "你剛才自稱{claims}，那是錯的。你是「{model}」（供應商：{provider}），在 Khuimeng Harness 的「{role}」席位服務。" +
+    "請重新回答使用者先前的問題，據實說明你的模型，不要再自稱其他模型或其他公司。",
+  identityFixed: "我是「{model}」（供應商：{provider}），在 Khuimeng Harness 的「{role}」席位服務。",
   toolSpec:
     "你可以使用檔案工具（沙箱內）：\n" +
     "寫入：先單獨一行 \"<<<TOOL write_file path=相對路徑\"，下一行起是完整檔案內容，最後單獨一行 \"TOOL>>>\"。\n" +
@@ -339,7 +346,16 @@ const EN: Record<MsgKey, string> = {
   identityLine:
     "【Identity】You are the model \"{model}\" (provider: {provider}), serving as the \"{role}\" seat in Khuimeng Harness. " +
     "When asked which model you are, answer from this line. Name the developer only if you are certain; otherwise say you don't know. " +
-    "Never claim to be a different model or another company's product.",
+    "Never claim to be a different model or another company's product. If earlier in this conversation you did, that was wrong — " +
+    "this line overrides it: state the correct model name.",
+  identityHistoryNote:
+    "[An earlier reply misstated this assistant's identity — that was wrong; this assistant is actually \"{model}\" (provider: {provider})]",
+  identityCorrection:
+    "You just claimed to be {claims}; that is wrong. You are \"{model}\" (provider: {provider}), serving as the \"{role}\" seat " +
+    "in Khuimeng Harness. Answer the user's previous question again and state your real model; do not claim to be a different " +
+    "model or another company's product.",
+  identityFixed:
+    "I am \"{model}\" (provider: {provider}), serving as the \"{role}\" seat in Khuimeng Harness.",
   toolSpec:
     "You can use file tools (inside the sandbox):\n" +
     "Write: a lone line \"<<<TOOL write_file path=<rel-path>\" then the full file content, ended by a lone \"TOOL>>>\" line.\n" +

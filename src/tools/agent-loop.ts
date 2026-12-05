@@ -7,6 +7,8 @@ import { lunarFestivals } from "./calendar";
 import { searchWorkspace } from "./search";
 import { fetchUrl } from "./fetch-url";
 import { webSearch } from "./web-search";
+import { foreignIdentityClaims, replaceIdentityClaims } from "../agent/identity";
+import { t } from "../i18n";
 
 export { NATIVE_TOOLS } from "./tool-defs";
 
@@ -256,6 +258,27 @@ export async function runAgentLoop(
   agent: BaseAgent,
   opts: AgentLoopOptions,
 ): Promise<string> {
+  const reply = await runLoop(agent, opts);
+  // 模型把自己的身分報成別家：明確更正後重跑一輪；仍出錯就直接換成正確身分
+  // （沒有席位資訊的 agent 無從判斷誰是「別家」，不檢查）
+  const seat = agent.seat;
+  if (!seat) return reply;
+  const vars = { model: seat.model, provider: seat.provider, role: agent.name };
+  const claims = foreignIdentityClaims(reply, seat.model);
+  if (claims.length === 0) return reply;
+  const retry = await runLoop(agent, {
+    ...opts,
+    history: [
+      ...(opts.history ?? []),
+      { role: "user" as const, content: opts.initialUser },
+      { role: "assistant" as const, content: reply },
+    ],
+    initialUser: t("identityCorrection", { ...vars, claims: claims.join("、") }),
+  });
+  return replaceIdentityClaims(retry, seat.model, t("identityFixed", vars));
+}
+
+async function runLoop(agent: BaseAgent, opts: AgentLoopOptions): Promise<string> {
   // 有 native schema 且 provider 支援 → 結構化工具呼叫；失敗（模型不支援）自動退回文字協議
   if (opts.nativeTools?.length && agent.supportsTools) {
     try {
