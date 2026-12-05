@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { WireMessage } from "../../../shared/protocol";
 import { Markdown } from "../Markdown";
+import { shortModel } from "../model-name";
 import { ChevronDownIcon, ChevronRightIcon } from "./Icons";
 import { ui } from "../ui-i18n";
 
@@ -19,18 +20,27 @@ const cleanLog = (s: string): string => s.replace(/^▶\s*/, "");
 
 function Bubble({
   m,
+  seatModels,
   onOpenReport,
 }: {
   m: WireMessage;
+  /** 各席位目前的模型——回覆的模型跟現在的不同才標示（舊對話看得出哪句是誰說的） */
+  seatModels: Record<string, string>;
   onOpenReport: (file: string) => void;
 }) {
   const rich = m.kind === "coder" || m.kind === "viewer" || m.kind === "tester";
+  const otherModel = m.model && m.model !== seatModels[m.kind] ? m.model : undefined;
   // meta 內含報告檔名（如「已存 viewer_108_tui-chat_tui.md」）→ 整列變可點，開全文檢視
   const reportFile = m.meta?.match(/([\w\u4e00-\u9fff][\w\u4e00-\u9fff._-]*\.md)/)?.[1];
   return (
     <div className={`bubble kind-${m.kind}`}>
       <div className="bubble-head">
         <span className="bubble-label">{label(m.kind)}</span>
+        {otherModel && (
+          <span className="bubble-model" title={ui("msgModelTitle", { model: otherModel })}>
+            {shortModel(otherModel)}
+          </span>
+        )}
         {m.meta &&
           (reportFile ? (
             <button
@@ -138,11 +148,13 @@ export function ChatStream({
   messages,
   busy,
   waitingApproval,
+  seatModels,
   onOpenReport,
 }: {
   messages: WireMessage[];
   busy: string | null;
   waitingApproval: boolean;
+  seatModels: Record<string, string>;
   onOpenReport: (file: string) => void;
 }) {
   const endRef = useRef<HTMLDivElement>(null);
@@ -180,7 +192,7 @@ export function ChatStream({
           it.type === "pipeline" ? (
             <PipelineGroup key={i} logs={it.logs} onOpenReport={onOpenReport} />
           ) : (
-            <Bubble key={i} m={it.m} onOpenReport={onOpenReport} />
+            <Bubble key={i} m={it.m} seatModels={seatModels} onOpenReport={onOpenReport} />
           ),
         )}
         {/* 權限詢問等待中時不顯示轉圈（modal 已占住注意力） */}

@@ -19,6 +19,8 @@ import { Header } from "./components/Header";
 import { HelpModal } from "./components/Modals";
 import { SettingsModal } from "./components/SettingsModal";
 import { StatusBar } from "./components/StatusBar";
+import { XIcon } from "./components/Icons";
+import { shortModel } from "./model-name";
 import type { RightIntent } from "./components/RightPanel";
 
 import { ApprovalModal, DiffModal, ReportViewer } from "./components/Modals";
@@ -32,6 +34,8 @@ export interface StatusState {
   seats: WireSeat[];
   version: string;
   wsList: string[];
+  /** 重開的舊對話上次由別的模型回答時＝當時的模型（提示用） */
+  sessionModel?: string;
 }
 
 export function App() {
@@ -45,6 +49,8 @@ export function App() {
   const [diffView, setDiffView] = useState<string | null>(null);
   const [showSettings, setShowSettings] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  // 舊對話的模型提示被關掉時記下「session＋模型」組合——同一組合不再囉嗦，換對話或換模型才重新出現
+  const [dismissedHint, setDismissedHint] = useState("");
   // 外觀（dsh 對齊：淺色／深色／跟隨系統）＋會話字號
   const [theme, setTheme] = useState<"light" | "dark" | "system">(
     () => (localStorage.getItem("khuimeng.theme") as "light" | "dark" | "system") || "system",
@@ -97,6 +103,7 @@ export function App() {
             seats: e.seats,
             wsList: e.wsList,
             version: e.version,
+            sessionModel: e.sessionModel,
           });
           break;
         case "reports":
@@ -305,15 +312,26 @@ export function App() {
   const sessionTitle =
     curList.find((s) => s.name === status.sessionName)?.preview || status.sessionName;
 
+  const coderModel = status.seats[0]?.model ?? "";
+  const seatModels: Record<string, string> = Object.fromEntries(
+    status.seats.map((s) => [s.role, s.model]),
+  );
+  // 舊對話提示：重開的 session 上次由別的模型回答 → 提示＋一鍵切回（不自動切換，由使用者決定）
+  const hintKey = status.sessionModel ? `${status.sessionName}:${status.sessionModel}:${coderModel}` : "";
+  const modelHint =
+    status.sessionModel && status.sessionModel !== coderModel && dismissedHint !== hintKey
+      ? status.sessionModel
+      : undefined;
+
   return (
     <div className="shell">
       <div
         className={`app ${sbCollapsed ? "rail" : ""}`}
         style={{ "--sb-w": `${sbW}px`, "--rp-w": `${rbW}px` } as React.CSSProperties}
       >
-        <Header
+          <Header
           sessionName={sessionTitle}
-          coderModel={status.seats[0]?.model ?? ""}
+          coderModel={coderModel}
           rbOpen={rbOpen}
           onTogglePanel={() => setRbOpen((v) => !v)}
           onOpenSettings={() => setShowSettings(true)}
@@ -343,13 +361,38 @@ export function App() {
             messages={messages}
             busy={busy}
             waitingApproval={approval !== null}
+            seatModels={seatModels}
             onOpenReport={openReport}
           />
+          {modelHint && (
+            <div className="model-hint" role="status">
+              <span className="model-hint-text">
+                {ui("modelHint", { old: shortModel(modelHint), cur: shortModel(coderModel) })}
+              </span>
+              <button
+                type="button"
+                className="model-hint-switch"
+                title={modelHint}
+                onClick={() => send(`/model coder ${modelHint}`)}
+              >
+                {ui("modelHintSwitch", { old: shortModel(modelHint) })}
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                title={ui("modelHintClose")}
+                aria-label={ui("modelHintClose")}
+                onClick={() => setDismissedHint(hintKey)}
+              >
+                <XIcon size={12} />
+              </button>
+            </div>
+          )}
           <Composer
             busy={busy}
             approvalMode={status.mode}
             onSetMode={(m) => send(`/mode ${m}`)}
-            coderModel={status.seats[0]?.model ?? ""}
+            coderModel={coderModel}
             coderProvider={status.seats[0]?.provider ?? "nvidia"}
             onSend={send}
             onInterrupt={() => void bridge().interrupt()}

@@ -21,6 +21,8 @@ export interface WireMessage {
   meta?: string;
   /** 系統訊息的穩定標籤（如 workspaceSwitched）——載入歷史時據此濾掉暫態訊息 */
   tag?: string;
+  /** 這則回覆由哪個席位模型產生（角色回覆才有；舊存檔沒有記錄） */
+  model?: string;
 }
 
 export type ApprovalMode = "ask" | "semi" | "auto";
@@ -94,6 +96,8 @@ export type EngineEvent =
       seats: WireSeat[];
       version: string;
       wsList: string[];
+      /** 重開的舊對話上次由「別的模型」回答時，帶上當時的模型（畫面提示用；不自動切換） */
+      sessionModel?: string;
     }
   | { type: "reports"; reports: ReportMeta[] }
   | {

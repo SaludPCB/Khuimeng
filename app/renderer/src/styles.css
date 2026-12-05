@@ -618,6 +618,52 @@ html.col-resizing * {
   color: var(--cyan);
 }
 
+/* 回覆的模型標籤：只在「這則回覆的模型≠該席位目前模型」時出現（舊對話看得出哪句是誰說的） */
+.bubble-model {
+  color: var(--caption);
+  font-size: 11px;
+  font-family: var(--mono);
+  white-space: nowrap;
+}
+
+/* 舊對話提示列：重開的 session 上次由別的模型回答（提示＋一鍵切回，不自動切換） */
+.model-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 20px 0;
+  padding: 7px 8px 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--panel-2);
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.model-hint-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.model-hint-switch {
+  flex: none;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  padding: 3px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.model-hint-switch:hover {
+  background: var(--panel-3);
+}
+
 .log-file {
   background: none;
   border: none;

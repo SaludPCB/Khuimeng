@@ -55,6 +55,8 @@ export interface TuiMessage {
   meta?: string;
   /** 系統訊息的穩定標籤（如 workspaceSwitched）——載入歷史時據此濾掉暫態訊息 */
   tag?: string;
+  /** 這則回覆由哪個席位模型產生（角色回覆才有；舊存檔沒有記錄） */
+  model?: string;
 }
 
 export type SpeakerRole = "user" | "coder" | "viewer" | "tester";
@@ -64,6 +66,8 @@ export interface ChatTurn {
   content: string;
   /** 這句提問當時問誰（retry 重送用；舊 session 未存則視為 coder） */
   to?: PipelineRole;
+  /** 這則回覆由哪個席位模型產生（只有角色回覆有；舊存檔沒有記錄） */
+  model?: string;
 }
 
 function speakerLabel(role: SpeakerRole): string {
@@ -218,8 +222,14 @@ function isAbort(e: unknown): boolean {
   return (e as { name?: string })?.name === "AbortError";
 }
 
-function say(ctx: TuiContext, kind: MessageKind, text: string, meta?: string): void {
-  ctx.messages.push({ kind, text, meta });
+function say(
+  ctx: TuiContext,
+  kind: MessageKind,
+  text: string,
+  meta?: string,
+  model?: string,
+): void {
+  ctx.messages.push({ kind, text, meta, ...(model ? { model } : {}) });
   ctx.emit();
 }
 
@@ -467,6 +477,8 @@ async function chatWithRole(ctx: TuiContext, role: PipelineRole, text: string): 
   const signal = ctx.beginRun?.();
   try {
     let reply: string;
+    // 這則回覆由哪個席位模型產生——記下來，舊對話才知道當時是誰說的
+    let usedModel: string | undefined;
     if (ctx.mock) {
       reply = t("mockRoleReply", { role, text: text.slice(0, 60) });
     } else {
@@ -495,9 +507,10 @@ async function chatWithRole(ctx: TuiContext, role: PipelineRole, text: string): 
         onTool: (desc) => logToolStep(ctx, desc),
         finalInstruction: CHAT_FINAL_INSTRUCTION,
       });
+      usedModel = agent.model;
     }
-    ctx.chat.push({ role, content: reply });
-    say(ctx, role, reply);
+    ctx.chat.push({ role, content: reply, ...(usedModel ? { model: usedModel } : {}) });
+    say(ctx, role, reply, undefined, usedModel);
   } catch (e) {
     say(ctx, "error", isAbort(e) ? t("aborted") : t("coderFail", { msg: (e as Error).message }));
   } finally {

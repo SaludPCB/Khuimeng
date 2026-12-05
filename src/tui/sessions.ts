@@ -74,6 +74,37 @@ export function loadSession(sessionsDir: string, name: string): SessionData | nu
   }
 }
 
+/**
+ * 這個 session 最後一次由 Coder 回覆時所用的席位模型。
+ * 功能上線前的舊存檔沒有記錄 → undefined（無從得知，也就不提示）。
+ */
+export function lastCoderModel(chat: ChatTurn[]): string | undefined {
+  for (let i = chat.length - 1; i >= 0; i--) {
+    const turn = chat[i];
+    if (turn?.role === "coder") return turn.model;
+  }
+  return undefined;
+}
+
+/**
+ * 「這個對話先前使用別的模型」提示的狀態機（純函式）。
+ *   remembered：重開既有 session 時記下的「當時的模型」
+ *   lastModel：session 裡最後一則 Coder 回覆的模型
+ *   coderModel：Coder 席位目前的模型
+ * session 有新的 Coder 回覆（lastModel 追上 coderModel）就忘掉——重開舊對話才提示，
+ * 使用者在同一個對話裡自己切換模型時不囉嗦。回傳新的 remembered 與要顯示的先前模型。
+ */
+export function modelHintState(input: {
+  remembered: string | undefined;
+  lastModel: string | undefined;
+  coderModel: string | undefined;
+}): { remembered: string | undefined; sessionModel?: string } {
+  if (input.lastModel === undefined) return { remembered: undefined };
+  if (input.remembered === undefined) return { remembered: undefined };
+  if (input.lastModel === input.coderModel) return { remembered: undefined };
+  return { remembered: input.remembered, sessionModel: input.remembered };
+}
+
 /** 暫態系統訊息的 tag——每次操作重新產生、或只是即時活動紀錄，不應留在歷史裡 */
 const TRANSIENT_TAGS = new Set(["workspaceSwitched", "autoResumed", "toolStep"]);
 /** 舊版存檔沒有 tag——用文字前綴相容過濾（中英兩語＋工具步驟） */

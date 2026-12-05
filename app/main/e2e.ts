@@ -1,5 +1,5 @@
 import { app, BrowserWindow } from "electron";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setLang } from "../../src/i18n";
 import { EngineHost } from "./engine";
@@ -527,6 +527,97 @@ async function main(): Promise<void> {
     "21c 串接注入仍被拒",
     dn.code !== 0 || dn.output.includes("不在白名單") || dn.output.includes("危險"),
     dn.output.slice(0, 80),
+  );
+
+  // 22. 舊對話的模型提示：重開「上次由別的模型回答」的對話 → 提示＋一鍵切回（不自動切換）
+  const OLD_MODEL = "nvidia/nemotron-3.5-bolt-e4b";
+  const coderBefore = engine.seats.seats.coder?.model ?? "";
+  const short = (id: string): string => id.split("/").pop() ?? id;
+  const fixture = {
+    version: 1,
+    name: "e2e-old-model",
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    chat: [
+      { role: "user", content: "9.11 和 9.2 哪一個大", to: "coder" },
+      { role: "coder", content: "9.11 大於 9.2。（舊模型的回答）", model: OLD_MODEL },
+    ],
+    messages: [
+      { kind: "user", text: "9.11 和 9.2 哪一個大" },
+      { kind: "coder", text: "9.11 大於 9.2。（舊模型的回答）", model: OLD_MODEL },
+    ],
+  };
+  writeFileSync(resolve(e2eSessions, "e2e-old-model.json"), JSON.stringify(fixture, null, 2), "utf-8");
+  const reopen = async (): Promise<void> => {
+    engine.newSession();
+    await engine.openSessionInWorkspace(ROOT, "e2e-old-model");
+  };
+  const hintShown = (): Promise<boolean> => js<boolean>("!!document.querySelector('.model-hint')");
+  await engine.openSessionInWorkspace(ROOT, "e2e-old-model");
+  check("22a 重開舊對話 → 出現模型提示", await until(hintShown));
+  const hintText = await js<string>(
+    "document.querySelector('.model-hint')?.innerText.replace(/\\s+/g, ' ') || ''",
+  );
+  check(
+    "22b 提示寫出先前與現在的模型",
+    hintText.includes(short(OLD_MODEL)) && hintText.includes(short(coderBefore)),
+    hintText,
+  );
+  check(
+    "22c 重開時不自動切換（Coder 仍是現在的模型）",
+    engine.seats.seats.coder?.model === coderBefore,
+    engine.seats.seats.coder?.model ?? "",
+  );
+  const bubbleModel = await js<string>(
+    "document.querySelector('.bubble.kind-coder .bubble-model')?.textContent || ''",
+  );
+  check("22d 舊回覆標示當時的模型", bubbleModel === short(OLD_MODEL), bubbleModel);
+  await js<void>("document.querySelector('.model-hint-switch')?.click()");
+  check(
+    "22e 按「切回」→ Coder 切成先前的模型、提示消失",
+    await until(async () => engine.seats.seats.coder?.model === OLD_MODEL && !(await hintShown())),
+    engine.seats.seats.coder?.model ?? "",
+  );
+  check(
+    "22f 切回後模型一致 → 舊回覆不再標示",
+    !(await js<boolean>("!!document.querySelector('.bubble-model')")),
+  );
+  await js<void>(`window.khuimeng.input('/model coder ${coderBefore}')`);
+  check(
+    "22g 同一個對話裡自己切換模型 → 不囉嗦",
+    (await until(async () => engine.seats.seats.coder?.model === coderBefore)) && !(await hintShown()),
+  );
+  check(
+    "22h 回覆模型≠現在 → 標籤重新出現",
+    await until(() =>
+      js<boolean>(`document.querySelector('.bubble-model')?.textContent === ${JSON.stringify(short(OLD_MODEL))}`),
+    ),
+  );
+  await reopen();
+  check("22i 再次重開 → 提示再次出現", await until(hintShown));
+  await js<void>("document.querySelector('.model-hint .icon-btn')?.click()");
+  check("22j 關閉提示 → 消失", await until(async () => !(await hintShown())));
+  await reopen();
+  await new Promise((r) => setTimeout(r, 600));
+  check("22k 關閉後，同一輪再開同一個對話 → 維持關閉（不囉嗦）", !(await hintShown()));
+  const OTHER_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b";
+  await js<void>(`window.khuimeng.input('/model coder ${OTHER_MODEL}')`);
+  check("22l Coder 換成另一個模型 → 提示重新出現", await until(hintShown));
+  const bubblesBefore = await js<number>("document.querySelectorAll('.bubble.kind-coder').length");
+  await js<void>("window.khuimeng.input('e2e 再問一次')");
+  check(
+    "22m 用現在的模型回了一句 → 提示消失",
+    await until(
+      async () =>
+        (await js<number>("document.querySelectorAll('.bubble.kind-coder').length")) > bubblesBefore &&
+        !(await hintShown()),
+    ),
+  );
+  await js<void>(`window.khuimeng.input('/model coder ${coderBefore}')`);
+  check(
+    "22n 還原 Coder 模型",
+    await until(async () => engine.seats.seats.coder?.model === coderBefore),
+    engine.seats.seats.coder?.model ?? "",
   );
 
   console.log(failures === 0 ? "E2E_PASS" : `E2E_FAILED (${failures} failures)`);

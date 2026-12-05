@@ -14,7 +14,9 @@ import {
   type TuiMessage,
 } from "../../src/tui/commands";
 import {
+  lastCoderModel,
   loadSession,
+  modelHintState,
   newSessionName,
   saveSession,
   stripTransientMessages,
@@ -114,6 +116,8 @@ export class EngineHost implements TuiContext {
   approvalMode: "ask" | "semi" | "auto" = "ask";
   readonly messages: TuiMessage[] = [];
   readonly chat: ChatTurn[] = [];
+  /** 重開既有 session 時記下「它上次由哪個模型回答」——與目前 Coder 不同就提示（不自動切換） */
+  private resumedWithModel: string | undefined;
 
   private win: BrowserWindow | null = null;
   private busyRole: string | null = null;
@@ -231,6 +235,8 @@ export class EngineHost implements TuiContext {
         } catch {
           // session 存檔失敗不阻斷
         }
+      } else {
+        this.noteResumedModel();
       }
       this.pushStatus();
       this.pushReports();
@@ -705,6 +711,7 @@ export class EngineHost implements TuiContext {
       const data = loadSession(this.sessionsDir, latest.name);
       if (data && data.chat.length > 0) {
         this.chat.push(...data.chat);
+        this.noteResumedModel();
         // 濾掉舊的「已切換工作區」暫態訊息——下面會補一條新的，不濾會累積重複
         this.messages.push(...stripTransientMessages(data.messages));
         this.session.name = data.name;
@@ -959,6 +966,7 @@ export class EngineHost implements TuiContext {
       if (!data || data.chat.length === 0) return; // 空session不續，維持全新開場
       this.chat.length = 0;
       this.chat.push(...data.chat);
+      this.noteResumedModel();
       this.messages.length = 0;
       this.messages.push(...stripTransientMessages(data.messages));
       this.session.name = data.name;
@@ -1010,6 +1018,13 @@ export class EngineHost implements TuiContext {
         ...(s?.base_url ? { baseUrl: s.base_url } : {}),
       };
     });
+    // 提示狀態機：session 有新的 Coder 回覆就忘掉先前模型；與目前 Coder 不同才帶 sessionModel
+    const hint = modelHintState({
+      remembered: this.resumedWithModel,
+      lastModel: lastCoderModel(this.chat),
+      coderModel: this.seats.seats.coder?.model,
+    });
+    this.resumedWithModel = hint.remembered;
     this.send({
       type: "status",
       cwd: this.workspace,
@@ -1021,7 +1036,14 @@ export class EngineHost implements TuiContext {
       // 本體（Khuimeng）永遠在清單裡——「不屬於專案」的 session 才有地方去
       wsList: this.getWorkspaceState().list,
       version: APP_VERSION,
+      // 重開的舊對話上次由「別的模型」回答 → 帶上當時的模型，畫面提示可一鍵切回（不自動切換）
+      ...(hint.sessionModel ? { sessionModel: hint.sessionModel } : {}),
     });
+  }
+
+  /** 載入既有 session 後呼叫：記住它上次由哪個模型回答（舊存檔沒記錄 → undefined） */
+  private noteResumedModel(): void {
+    this.resumedWithModel = lastCoderModel(this.chat);
   }
 
   /** 掃報告目錄 → 治理徽章與報告清單的資料源（解析失敗的檔略過） */

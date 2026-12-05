@@ -167,6 +167,10 @@ const ZH = {
   donateBtn: "前往贊助",
   panelToggle: "治理／報告面板",
   helpTitle: "說明",
+  modelHint: "這個對話先前使用 {old}，現在的 Coder 是 {cur}。",
+  modelHintSwitch: "切回 {old}",
+  modelHintClose: "關閉提示",
+  msgModelTitle: "這則回覆使用的模型：{model}",
 };
 
 const EN: Record<keyof typeof ZH, string> = {
@@ -322,6 +326,10 @@ const EN: Record<keyof typeof ZH, string> = {
   donateBtn: "Donate",
   panelToggle: "Governance / reports panel",
   helpTitle: "Help",
+  modelHint: "This conversation previously used {old}; the Coder seat is now {cur}.",
+  modelHintSwitch: "Switch back to {old}",
+  modelHintClose: "Dismiss",
+  msgModelTitle: "Model used for this reply: {model}",
 };
 
 export function strings(lang: UiLang): Record<keyof typeof ZH, string> {
