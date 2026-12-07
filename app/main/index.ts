@@ -1,5 +1,5 @@
 import { app, BrowserWindow, Menu, shell, type MenuItemConstructorOptions } from "electron";
-import { existsSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { getLang, setLang } from "../../src/i18n";
 import { APP_VERSION, EngineHost } from "./engine";
@@ -91,9 +91,36 @@ function appVersion(): string {
 // 引擎資源根：開發模式 dist/main/index.cjs 往上三層＝repo 根；
 // 打包或搬移時可用 KHUIMENG_ROOT 覆寫（M3 打包時一併處理資源載入）。
 function engineRoot(): string {
+  // 打包版（bundle-macos.sh 產的 .app）：程式是複製進 Resources/app 的，內容不可寫
+  // ——寫了會讓簽章失效，而且更新版本時會被覆蓋。設定／報告一律放 userData。
+  if (app.isPackaged) return packagedDataRoot();
   const candidate = resolve(__dirname, "../../..");
   if (existsSync(resolve(candidate, "configs/seats.yaml"))) return candidate;
   return process.env.KHUIMENG_ROOT ?? process.cwd();
+}
+
+/** 打包版的可寫資料根：首次啟動把 bundle 內的 defaults/ 播種到 userData，
+ *  之後 configs（模型席位、API key）、sessions、reports 都在那裡讀寫。
+ *  已存在的檔案不覆蓋——升級新版不會把使用者的設定洗掉。 */
+function packagedDataRoot(): string {
+  const dataRoot = app.getPath("userData");
+  const defaults = resolve(__dirname, "../../defaults");
+  for (const name of ["configs", "agents", "skills"]) {
+    seedDirIfMissing(resolve(defaults, name), resolve(dataRoot, name));
+  }
+  return dataRoot;
+}
+
+function seedDirIfMissing(from: string, to: string): void {
+  if (!existsSync(from)) return;
+  mkdirSync(to, { recursive: true });
+  for (const ent of readdirSync(from, { withFileTypes: true })) {
+    const src = resolve(from, ent.name);
+    const dst = resolve(to, ent.name);
+    if (existsSync(dst)) continue;
+    if (ent.isDirectory()) seedDirIfMissing(src, dst);
+    else if (ent.isFile()) copyFileSync(src, dst);
+  }
 }
 
 const ROOT = engineRoot();

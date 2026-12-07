@@ -44,7 +44,7 @@ import type {
   WireSeat,
 } from "../shared/protocol";
 
-export const APP_VERSION = "0.2.0"; // 顯示名「三體 Khuimeng Harness」；套件名維持 khuimeng（IP 商標考量）
+export const APP_VERSION = "0.2.1"; // 顯示名「三體 Khuimeng Harness」；套件名維持 khuimeng（IP 商標考量）
 const ROLES = ["coder", "viewer", "tester"] as const;
 
 /**

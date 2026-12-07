@@ -2,11 +2,12 @@
 # 把 repo 內的 Electron 包成正式的 Khuimeng Harness.app（macOS）：
 #   - 選單列 app 名稱、Dock／CMD-Tab、About 面板都顯示 Khuimeng Harness
 #   - 自訂 icns（由 assets/dock-icon.png 產生）
-#   - Resources/app 以 symlink 指回本 repo（開發版；要出貨再改成複製＋asar）
+#   - Resources/app 是「複製」進 bundle 的程式（出貨版；不是 symlink）
 # 用法：bash scripts/bundle-macos.sh
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+REPO_ROOT="$(cd "$APP_DIR/.." && pwd)"
 ELECTRON_APP="$APP_DIR/node_modules/electron/dist/Electron.app"
 NAME="Khuimeng Harness"
 OUT_DIR="$APP_DIR/release"
@@ -56,9 +57,26 @@ pb CFBundleShortVersionString "$VERSION"
 pb CFBundleVersion "1"
 pb NSHumanReadableCopyright "Khuimeng Harness"
 
-# 指向本 repo 的 app（dev bundle）
-rm -rf "$OUT_APP/Contents/Resources/app"
-ln -s "$APP_DIR" "$OUT_APP/Contents/Resources/app"
+# 複製程式進 Resources/app（出貨版）。
+# 以前這裡是 symlink 指回本機 repo——打包上傳後就變成 /Users/runner/... 的斷鏈，
+# 下載者拿到的是沒有程式碼的空殼（v0.2.0 的災情）。只帶執行期真正需要的東西：
+#   dist/（main＋renderer）、assets/、package.json、node-pty（唯一的 external 原生依賴）
+#   defaults/（首次啟動播種到 userData 的 configs/agents/skills）
+DEST="$OUT_APP/Contents/Resources/app"
+rm -rf "$DEST"
+mkdir -p "$DEST"
+cp -R "$APP_DIR/dist" "$DEST/dist"
+cp -R "$APP_DIR/assets" "$DEST/assets"
+cp "$APP_DIR/package.json" "$DEST/package.json"
+mkdir -p "$DEST/node_modules"
+cp -R "$APP_DIR/node_modules/node-pty" "$DEST/node_modules/node-pty"
+mkdir -p "$DEST/defaults"
+cp -R "$REPO_ROOT/configs" "$DEST/defaults/configs"
+# providers.json 可能含使用者的 API key——絕不出貨；app.json 也讓使用者端自己生成
+rm -f "$DEST/defaults/configs/providers.json" "$DEST/defaults/configs/app.json"
+cp -R "$REPO_ROOT/agents" "$DEST/defaults/agents"
+cp -R "$REPO_ROOT/skills" "$DEST/defaults/skills"
+find "$DEST" -name .DS_Store -delete
 
 # 修改後原簽章失效——ad-hoc 重簽（本機自用；正式出貨改用開發者憑證）
 codesign --force --deep --sign - "$OUT_APP" >/dev/null 2>&1 || true

@@ -1,6 +1,6 @@
 {
   "name": "khuimeng-app",
-  "version": "0.1.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Khuimeng app — — ZCode 式桌面板（Electron 殼 + 報告管道引擎，引擎直接 import 上一層 src/）",
   "main": "dist/main/index.cjs",
