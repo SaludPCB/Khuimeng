@@ -217,7 +217,7 @@ function GovernancePane({
             <button
               type="button"
               className="report-del"
-              title={`刪除 ${r.file}（移到 pipeline-trash，可救回）`}
+              title={ui("delReportTitle", { file: r.file })}
               onClick={(e) => {
                 e.stopPropagation();
                 onDeleteReport(r.file);

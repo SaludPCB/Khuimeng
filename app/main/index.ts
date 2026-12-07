@@ -1,13 +1,87 @@
-import { app, BrowserWindow, Menu, type MenuItemConstructorOptions } from "electron";
+import { app, BrowserWindow, Menu, shell, type MenuItemConstructorOptions } from "electron";
 import { existsSync } from "node:fs";
 import { basename, resolve } from "node:path";
-import { setLang } from "../../src/i18n";
+import { getLang, setLang } from "../../src/i18n";
 import { APP_VERSION, EngineHost } from "./engine";
 import { registerEngineIpc } from "./ipc";
 
 // 裸 Electron 執行時 app 名稱預設是 "Electron"——先改名，
 // 選單列／About 面板／Dock 都會顯示 Khuimeng Harness（正式 bundle 的 Info.plist 亦同）
 app.setName("Khuimeng Harness");
+
+/** 原生選單「說明 → 回報問題」：公開 repo 的 issues */
+const ISSUES_URL = "https://github.com/SaludPCB/Khuimeng/issues";
+
+/**
+ * 原生選單列字串：跟著介面語言走。role 的預設 label 吃的是「系統語言」，不會跟著
+ * app 內的語言切換，所以每個 item 的 label 都明寫（行為／快速鍵仍由 role 提供）。
+ */
+const MENU_STRINGS = {
+  "zh-TW": {
+    about: "關於 Khuimeng Harness",
+    settings: "設定…",
+    hide: "隱藏 Khuimeng Harness",
+    hideOthers: "隱藏其他",
+    unhide: "顯示全部",
+    quit: "結束 Khuimeng Harness",
+    file: "檔案",
+    newSession: "新增 Session",
+    close: "關閉視窗",
+    edit: "編輯",
+    undo: "還原",
+    redo: "重做",
+    cut: "剪下",
+    copy: "拷貝",
+    paste: "貼上",
+    selectAll: "全選",
+    view: "顯示方式",
+    reload: "重新載入",
+    devtools: "切換開發人員工具",
+    actualSize: "實際大小",
+    zoomIn: "放大",
+    zoomOut: "縮小",
+    fullscreen: "切換全螢幕",
+    window: "視窗",
+    minimize: "縮到最小",
+    zoom: "縮放",
+    front: "將此程式的視窗移至最前方",
+    help: "說明",
+    helpApp: "Khuimeng Harness 說明",
+    reportIssue: "回報問題",
+  },
+  en: {
+    about: "About Khuimeng Harness",
+    settings: "Settings…",
+    hide: "Hide Khuimeng Harness",
+    hideOthers: "Hide Others",
+    unhide: "Show All",
+    quit: "Quit Khuimeng Harness",
+    file: "File",
+    newSession: "New Session",
+    close: "Close Window",
+    edit: "Edit",
+    undo: "Undo",
+    redo: "Redo",
+    cut: "Cut",
+    copy: "Copy",
+    paste: "Paste",
+    selectAll: "Select All",
+    view: "View",
+    reload: "Reload",
+    devtools: "Toggle Developer Tools",
+    actualSize: "Actual Size",
+    zoomIn: "Zoom In",
+    zoomOut: "Zoom Out",
+    fullscreen: "Toggle Full Screen",
+    window: "Window",
+    minimize: "Minimize",
+    zoom: "Zoom",
+    front: "Bring All to Front",
+    help: "Help",
+    helpApp: "Khuimeng Harness Help",
+    reportIssue: "Report an Issue",
+  },
+} as const;
 
 /** 版本號與狀態列一致（engine 的 APP_VERSION），不用 package.json 的套件版本 */
 function appVersion(): string {
@@ -28,6 +102,84 @@ const MOCK = process.env.KHUIMENG_MOCK === "1";
 setLang("zh-TW");
 
 let win: BrowserWindow | null = null;
+
+function buildMenu(newSession: () => void): ReturnType<typeof Menu.buildFromTemplate> {
+  const m = MENU_STRINGS[getLang()];
+  return Menu.buildFromTemplate([
+    {
+      label: "Khuimeng Harness",
+      submenu: [
+        { role: "about", label: m.about },
+        { type: "separator" },
+        // macOS 慣例 ⌘, 設定——選單在 main process，推播 menu:settings 給 renderer 開 modal
+        {
+          label: m.settings,
+          accelerator: "CmdOrCtrl+,",
+          click: () => win?.webContents.send("menu:settings"),
+        },
+        { type: "separator" },
+        { role: "hide", label: m.hide },
+        { role: "hideOthers", label: m.hideOthers },
+        { role: "unhide", label: m.unhide },
+        { type: "separator" },
+        { role: "quit", label: m.quit },
+      ],
+    },
+    {
+      label: m.file,
+      submenu: [
+        { label: m.newSession, accelerator: "CmdOrCtrl+N", click: newSession },
+        { type: "separator" },
+        { role: "close", label: m.close },
+      ],
+    },
+    {
+      label: m.edit,
+      submenu: [
+        { role: "undo", label: m.undo },
+        { role: "redo", label: m.redo },
+        { type: "separator" },
+        { role: "cut", label: m.cut },
+        { role: "copy", label: m.copy },
+        { role: "paste", label: m.paste },
+        { role: "selectAll", label: m.selectAll },
+      ],
+    },
+    {
+      label: m.view,
+      submenu: [
+        { role: "reload", label: m.reload },
+        { role: "toggleDevTools", label: m.devtools },
+        { type: "separator" },
+        { role: "resetZoom", label: m.actualSize },
+        { role: "zoomIn", label: m.zoomIn },
+        { role: "zoomOut", label: m.zoomOut },
+        { type: "separator" },
+        { role: "togglefullscreen", label: m.fullscreen },
+      ],
+    },
+    {
+      label: m.window,
+      submenu: [
+        { role: "minimize", label: m.minimize },
+        { role: "zoom", label: m.zoom },
+        { role: "front", label: m.front },
+      ],
+    },
+    {
+      label: m.help,
+      submenu: [
+        // 同 header 的「?」按鈕：推播 menu:help 給 renderer 開說明 modal
+        {
+          label: m.helpApp,
+          accelerator: "CmdOrCtrl+?",
+          click: () => win?.webContents.send("menu:help"),
+        },
+        { label: m.reportIssue, click: () => void shell.openExternal(ISSUES_URL) },
+      ],
+    },
+  ] satisfies MenuItemConstructorOptions[]);
+}
 
 // 單一實例：dev 啟動器與打包版共用 userData——兩個版本同時開會互搶 session/設定
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
@@ -121,66 +273,12 @@ app.whenReady().then(() => {
     onExit: () => app.quit(),
   });
   engine.attachWindow(win);
-  registerEngineIpc(engine);
 
+  // 原生選單列：字串跟著介面語言走（切換語言時由 ipc 的 onLangChanged 重建）。
   // ⌘N＝新 session（dsh 對齊）：覆蓋 Electron 預設選單的「New Window」
-  Menu.setApplicationMenu(
-    Menu.buildFromTemplate([
-      {
-        label: "Khuimeng Harness",
-        submenu: [
-          { role: "about" },
-          { type: "separator" },
-          // macOS 慣例 ⌘, 設定——選單在 main process，推播 menu:settings 給 renderer 開 modal
-          {
-            label: "設定",
-            accelerator: "CmdOrCtrl+,",
-            click: () => win?.webContents.send("menu:settings"),
-          },
-          { type: "separator" },
-          { role: "hide" },
-          { role: "hideOthers" },
-          { role: "unhide" },
-          { type: "separator" },
-          { role: "quit" },
-        ],
-      },
-      {
-        label: "File",
-        submenu: [
-          { label: "新 session", accelerator: "CmdOrCtrl+N", click: () => engine.newSession() },
-          { type: "separator" },
-          { role: "close" },
-        ],
-      },
-      {
-        label: "Edit",
-        submenu: [
-          { role: "undo" },
-          { role: "redo" },
-          { type: "separator" },
-          { role: "cut" },
-          { role: "copy" },
-          { role: "paste" },
-          { role: "selectAll" },
-        ],
-      },
-      {
-        label: "View",
-        submenu: [
-          { role: "reload" },
-          { role: "toggleDevTools" },
-          { type: "separator" },
-          { role: "resetZoom" },
-          { role: "zoomIn" },
-          { role: "zoomOut" },
-          { type: "separator" },
-          { role: "togglefullscreen" },
-        ],
-      },
-      { label: "Window", submenu: [{ role: "minimize" }, { role: "zoom" }, { role: "front" }] },
-    ] satisfies MenuItemConstructorOptions[]),
-  );
+  const applyMenu = () => Menu.setApplicationMenu(buildMenu(() => engine.newSession()));
+  applyMenu();
+  registerEngineIpc(engine, { onLangChanged: applyMenu });
 
   win.on("closed", () => {
     engine.attachWindow(null);

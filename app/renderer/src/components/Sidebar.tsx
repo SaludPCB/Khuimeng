@@ -231,7 +231,7 @@ export function Sidebar({
                           className="session-item-main"
                           disabled={disabled}
                           onClick={() => onOpenSessionIn(w, s.name)}
-                          title={`${s.name} · ${s.turns} 輪對話`}
+                          title={ui("sessionTurnsTitle", { name: s.name, turns: s.turns })}
                         >
                           <span className="session-item-row">
                             {/* ZCode 式任務名：第一句話當標題；空 session 顯示「新 session」 */}
@@ -239,7 +239,7 @@ export function Sidebar({
                               {s.preview || ui("newSession")}
                             </span>
                             <span className="session-item-meta">
-                              <span className="session-item-turns">{s.turns} 輪</span>
+                              <span className="session-item-turns">{ui("turnsShort", { n: s.turns })}</span>
                               <span className="session-item-time">{timeAgo(s.updatedAt)}</span>
                             </span>
                           </span>
@@ -247,7 +247,7 @@ export function Sidebar({
                         <button
                           type="button"
                           className="session-item-del"
-                          title={`${ui("delTitle")} ${s.name}（${s.turns} 輪對話，無法復原）`}
+                          title={ui("sessionDelTitle", { name: s.name, turns: s.turns })}
                           disabled={disabled}
                           onClick={() => {
                             if (confirm(ui("delConfirm", { name: s.name, turns: s.turns }))) {

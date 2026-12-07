@@ -182,7 +182,7 @@ export function ChatStream({
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   };
 
-  const busyLabel = busy === "task" ? "管道" : (busy ?? "");
+  const busyLabel = busy === "task" ? ui("task") : (busy ?? "");
   const items = buildItems(messages);
 
   return (

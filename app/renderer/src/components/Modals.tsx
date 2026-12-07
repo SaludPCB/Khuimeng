@@ -2,7 +2,7 @@ import { useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
 import type { ApprovalAnswer, ReportContent } from "../../../shared/protocol";
 import { Markdown } from "../Markdown";
-import { ui } from "../ui-i18n";
+import { ui, type UiKey } from "../ui-i18n";
 
 /**
  * 原生 <dialog> 外殼（modern-web-guidance：dialog／light-dismiss-a-dialog／animate-to-from-top-layer）
@@ -179,16 +179,16 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
   return (
     <ModalShell title={ui("helpTitle")} onClose={onClose}>
       <div className="help-grid">
-        {[
-          ["⌘1-4", "切換撰寫模式（Coder / Viewer / Tester / Pipeline）"],
-          ["Enter", "送出（Shift+Enter 換行）"],
-          ["⌘,", "開啟設定"],
-          ["ESC", "取消執行／關閉視窗"],
-          ["↑↓", "輸入歷史"],
-        ].map(([k, d]) => (
+        {([
+          ["⌘1-4", "helpModes"],
+          ["Enter", "helpSend"],
+          ["⌘,", "helpSettings"],
+          ["ESC", "helpEsc"],
+          ["↑↓", "helpHistory"],
+        ] as [string, UiKey][]).map(([k, key]) => (
           <div key={k} className="help-row">
             <code>{k}</code>
-            <span>{d}</span>
+            <span>{ui(key)}</span>
           </div>
         ))}
       </div>

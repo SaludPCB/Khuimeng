@@ -16,6 +16,11 @@ const bridge: EngineBridge = {
     ipcRenderer.on("menu:settings", listener);
     return () => ipcRenderer.removeListener("menu:settings", listener);
   },
+  onMenuHelp(cb: () => void) {
+    const listener = () => cb();
+    ipcRenderer.on("menu:help", listener);
+    return () => ipcRenderer.removeListener("menu:help", listener);
+  },
   init: () => ipcRenderer.invoke("engine:init"),
   input: (text: string) => ipcRenderer.invoke("engine:input", text),
   interrupt: () => ipcRenderer.invoke("engine:interrupt"),

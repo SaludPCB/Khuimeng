@@ -112,6 +112,8 @@ export interface EngineBridge {
   onEvent(cb: (e: EngineEvent) => void): () => void;
   /** 原生 app menu「設定 ⌘,」觸發（main process 推播 menu:settings） */
   onMenuSettings(cb: () => void): () => void;
+  /** 原生 app menu「說明 ⌘?」觸發（main process 推播 menu:help） */
+  onMenuHelp(cb: () => void): () => void;
   /** 連線後拉取初始狀態（messages/status/reports/sessions） */
   init(): Promise<void>;
   /** 送出一列輸入（純文字或 / 指令，語義與 TUI 完全一致） */

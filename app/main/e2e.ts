@@ -378,6 +378,49 @@ async function main(): Promise<void> {
     await until(async () => !(await js<boolean>("!!document.querySelector('.settings-modal')"))),
   );
 
+  // 17c 說明視窗＋「/」指令說明走 ui-i18n：內容跟著介面語言（切 English 不能還是中文）
+  win.webContents.send("menu:help");
+  const helpRows =
+    "Array.from(document.querySelectorAll('.help-grid .help-row span')).map(e=>e.textContent||'').join('|')";
+  check(
+    "17c menu:help 推播（原生選單「說明 ⌘?」）開說明 modal，中文內容",
+    await until(async () => (await js<string>(helpRows)).includes("切換撰寫模式")),
+  );
+  await js<void>("window.khuimeng.setLang('en')");
+  check(
+    "17d 切 English → 說明視窗變英文",
+    await until(async () => (await js<string>(helpRows)).includes("Switch composer mode")),
+  );
+  await js<void>("window.khuimeng.setLang('zh-TW')");
+  check(
+    "17g 切回中文 → 說明視窗變回中文",
+    await until(async () => (await js<string>(helpRows)).includes("切換撰寫模式")),
+  );
+  await js<void>("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))");
+  check(
+    "17h ESC 關說明 modal",
+    await until(async () => !(await js<boolean>("!!document.querySelector('.help-grid')"))),
+  );
+  const suggestDescs =
+    "Array.from(document.querySelectorAll('.suggest-item span')).map(e=>e.textContent||'').join('|')";
+  await js<void>(
+    "(() => { const ta = document.querySelector('.composer textarea'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(ta, '/'); ta.dispatchEvent(new Event('input', { bubbles: true })); })()",
+  );
+  check(
+    "17i 輸入「/」→ 指令說明（中文）",
+    await until(async () => (await js<string>(suggestDescs)).includes("召喚 Viewer")),
+  );
+  await js<void>("window.khuimeng.setLang('en')");
+  check(
+    "17j 切 English → 指令說明變英文",
+    await until(async () => (await js<string>(suggestDescs)).includes("Ask Viewer")),
+  );
+  await js<void>("window.khuimeng.setLang('zh-TW')");
+  check(
+    "17k 切回中文 → 指令說明變回中文",
+    await until(async () => (await js<string>(suggestDescs)).includes("召喚 Viewer")),
+  );
+
   // 17e 回歸：來回切換工作區——「已切換工作區」暫態訊息最後只能剩一條（曾累積出 5 條重複）
   await js<void>(`window.khuimeng.switchWorkspace(${JSON.stringify(e2eWs)})`);
   await js<void>(`window.khuimeng.switchWorkspace(${JSON.stringify(ROOT)})`);

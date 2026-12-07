@@ -135,6 +135,8 @@ export function App() {
 
   // 原生 app menu 的「設定 ⌘,」（main process 推播 menu:settings 過來）
   useEffect(() => bridge().onMenuSettings(() => setShowSettings(true)), []);
+  // 原生 app menu 的「說明 ⌘?」（main process 推播 menu:help 過來）
+  useEffect(() => bridge().onMenuHelp(() => setShowHelp(true)), []);
 
   // ⌘P＝工作區文件、⌘`＝終端機（dsh 對齊）：開右欄並在當前 pane 切到該工具
   useEffect(() => {
@@ -210,7 +212,7 @@ export function App() {
   }, []);
 
   const deleteReport = useCallback((file: string) => {
-    if (!confirm(`刪除報告 ${file}？（會移到 pipeline-trash，可手動救回）`)) return;
+    if (!confirm(ui("delReportConfirm", { file }))) return;
     bridge()
       .deleteReport(file)
       .catch((e: Error) => alert(e.message));
@@ -304,7 +306,7 @@ export function App() {
   );
 
   if (!status) {
-    return <div className="boot">連線引擎中…</div>;
+    return <div className="boot">{ui("booting")}</div>;
   }
 
   // ZCode 式標題：視窗標題列顯示「第一句話」內容標題（找不到才退回技術名）
@@ -354,7 +356,7 @@ export function App() {
           onToggleCollapse={() => setSbCollapsed((v) => !v)}
         />
         {sbW > SB_RAIL + 1 && (
-          <div className="splitter splitter-l" onPointerDown={startResize("sb")} title="拖曳調整側欄寬度" />
+          <div className="splitter splitter-l" onPointerDown={startResize("sb")} title={ui("dragSidebar")} />
         )}
         <main className="center">
           <ChatStream
@@ -400,7 +402,7 @@ export function App() {
         </main>
         {rbW > 0 && (
           <>
-            <div className="splitter splitter-r" onPointerDown={startResize("rp")} title="拖曳調整右欄寬度" />
+            <div className="splitter splitter-r" onPointerDown={startResize("rp")} title={ui("dragRightPanel")} />
             <RightPanel
               reports={reports}
               disabled={busy !== null || approval !== null}

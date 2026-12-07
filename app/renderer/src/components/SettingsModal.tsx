@@ -180,7 +180,7 @@ function ProviderCard({
               <button
                 type="button"
                 className="icon-btn key-eye"
-                title={showKey ? "隱藏 API key" : "顯示 API key"}
+                title={showKey ? ui("hideKey") : ui("showKey")}
                 onClick={() => setShowKey((v) => !v)}
               >
                 {showKey ? <EyeOffIcon size={14} /> : <EyeIcon size={14} />}

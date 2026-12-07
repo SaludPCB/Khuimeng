@@ -5,8 +5,12 @@ import type { ApprovalAnswer } from "../shared/protocol";
 /**
  * engine ↔ renderer 的 IPC 註冊（index.ts 與 e2e 共用，
  * 讓正式入口與測試入口走完全相同的接線）。
+ * hooks.onLangChanged：介面語言切換後的收尾（index.ts 拿來重建原生選單列）。
  */
-export function registerEngineIpc(engine: EngineHost): void {
+export function registerEngineIpc(
+  engine: EngineHost,
+  hooks: { onLangChanged?: () => void } = {},
+): void {
   const handle = (channel: string, fn: (...args: unknown[]) => unknown) => {
     ipcMain.handle(channel, async (_e, ...args: unknown[]) => fn(...args));
   };
@@ -33,7 +37,10 @@ export function registerEngineIpc(engine: EngineHost): void {
   handle("engine:check-seat-connection", (role) =>
     engine.checkSeatConnection(role as "coder" | "viewer" | "tester"),
   );
-  handle("engine:set-lang", (lang) => engine.setLang(lang as "zh-TW" | "en"));
+  handle("engine:set-lang", (lang) => {
+    engine.setLang(lang as "zh-TW" | "en");
+    hooks.onLangChanged?.();
+  });
   handle("engine:provider-key-status", () => engine.providerKeyStatus());
   handle("engine:reveal-reports", () => engine.revealReports());
   handle("engine:provider-settings", () => engine.getProviderSettings());

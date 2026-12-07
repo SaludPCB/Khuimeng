@@ -5,27 +5,28 @@ import { ui, type UiKey } from "../ui-i18n";
 import { ArrowUpIcon, ChevronDownIcon, ShieldIcon } from "./Icons";
 import { MODEL_CATALOG } from "./SeatCard";
 
-export const COMMANDS: { cmd: string; desc: string }[] = [
-  { cmd: "/viewer", desc: "召喚 Viewer 審查當前對話" },
-  { cmd: "/tester", desc: "召喚 Tester 驗收當前對話" },
-  { cmd: "/task ", desc: "跑全自動管道（可加 --sandbox）" },
-  { cmd: "/ask ", desc: "指名問任一角色（/ask coder …）" },
-  { cmd: "/model ", desc: "熱切換席位模型（/model coder 模型ID）" },
-  { cmd: "/provider ", desc: "熱切換席位供應商（/provider coder openai [base_url]）" },
-  { cmd: "/mode ", desc: "權限模式 ask｜semi｜auto" },
-  { cmd: "/undo", desc: "倒退 N 輪提問收回重打" },
-  { cmd: "/retry", desc: "重送最後一句提問" },
-  { cmd: "/worktree ", desc: "沙箱管理 list｜new｜diff｜merge｜prune" },
-  { cmd: "/rollback ", desc: "回退最近沙箱 N 個檢查點" },
-  { cmd: "/skills", desc: "檢視已載入技能" },
-  { cmd: "/sessions", desc: "session 清單" },
-  { cmd: "/resume ", desc: "續跑指定 session" },
-  { cmd: "/rename ", desc: "重新命名目前 session" },
-  { cmd: "/seats", desc: "座位表" },
-  { cmd: "/reports", desc: "最近報告清單" },
-  { cmd: "/clear", desc: "清空對話" },
-  { cmd: "/help", desc: "指令說明" },
-  { cmd: "/exit", desc: "離開" },
+// 說明文字走 ui-i18n（cmd* key）——介面切 English 時跟著換
+export const COMMANDS: { cmd: string; descKey: UiKey }[] = [
+  { cmd: "/viewer", descKey: "cmdViewer" },
+  { cmd: "/tester", descKey: "cmdTester" },
+  { cmd: "/task ", descKey: "cmdTask" },
+  { cmd: "/ask ", descKey: "cmdAsk" },
+  { cmd: "/model ", descKey: "cmdModel" },
+  { cmd: "/provider ", descKey: "cmdProvider" },
+  { cmd: "/mode ", descKey: "cmdMode" },
+  { cmd: "/undo", descKey: "cmdUndo" },
+  { cmd: "/retry", descKey: "cmdRetry" },
+  { cmd: "/worktree ", descKey: "cmdWorktree" },
+  { cmd: "/rollback ", descKey: "cmdRollback" },
+  { cmd: "/skills", descKey: "cmdSkills" },
+  { cmd: "/sessions", descKey: "cmdSessions" },
+  { cmd: "/resume ", descKey: "cmdResume" },
+  { cmd: "/rename ", descKey: "cmdRename" },
+  { cmd: "/seats", descKey: "cmdSeats" },
+  { cmd: "/reports", descKey: "cmdReports" },
+  { cmd: "/clear", descKey: "cmdClear" },
+  { cmd: "/help", descKey: "cmdHelp" },
+  { cmd: "/exit", descKey: "cmdExit" },
 ];
 
 /**
@@ -190,7 +191,7 @@ export function Composer({
               onClick={() => setValue(c.cmd)}
             >
               <code>{c.cmd.trim()}</code>
-              <span>{c.desc}</span>
+              <span>{ui(c.descKey)}</span>
             </button>
           ))}
         </div>
@@ -258,7 +259,7 @@ export function Composer({
               className="composer-model"
               value={coderModel}
               disabled={busy !== null}
-              title={`Coder · ${coderModel}（選擇即切換模型）`}
+              title={ui("modelPickTitle", { model: coderModel })}
               onChange={(e) => {
                 const m = e.target.value;
                 if (m && m !== coderModel) onSend(`/model coder ${m}`);
@@ -277,7 +278,7 @@ export function Composer({
                 type="button"
                 className="send-circle stop"
                 onClick={onInterrupt}
-                title="取消（ESC）"
+                title={ui("stopTitle")}
               >
                 <span className="stop-square" />
               </button>
@@ -287,7 +288,7 @@ export function Composer({
                 className="send-circle"
                 onClick={submit}
                 disabled={!canSubmit}
-                title="送出（Enter）"
+                title={ui("sendTitle")}
               >
                 <ArrowUpIcon size={16} />
               </button>

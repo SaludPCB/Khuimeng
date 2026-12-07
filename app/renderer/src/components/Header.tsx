@@ -45,7 +45,7 @@ export function Header({
           type="button"
           className="hdr-model no-drag"
           onClick={onOpenSettings}
-          title={`Coder · ${coderModel}（點擊開設定）`}
+          title={ui("modelSettingsTitle", { model: coderModel })}
         >
           <span className="hdr-model-dot" />
           {coderModel.split("/").pop()}
