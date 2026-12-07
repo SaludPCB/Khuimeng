@@ -1,0 +1,39 @@
+Khuimeng Harness — first launch / 第一次開啟
+============================================
+
+The app is ad-hoc signed, not notarized by Apple (this is a free,
+donation-funded project without an Apple Developer account). macOS will
+block the first launch with "Apple could not verify...". That is expected.
+
+1. Drag "Khuimeng Harness.app" into Applications.
+2. Double-click it. When macOS says it cannot verify the developer,
+   click "Done".
+3. Open System Settings -> Privacy & Security.
+4. Scroll down to Security and click "Open Anyway" next to
+   "Khuimeng Harness".
+5. Enter your password, then open the app again.
+
+You must repeat this every time you install a new version (each download
+is quarantined again). Do NOT disable Gatekeeper globally.
+
+If macOS says the app "is damaged", verify your download against
+SHA256SUMS.txt on the release page before doing anything else:
+    shasum -a 256 Khuimeng-Harness-macOS.dmg
+
+------------------------------------------------------------
+
+這個 App 只有 ad-hoc 簽章、沒有經過 Apple 公證（本專案免費、靠抖內支持，
+沒有 Apple 開發者帳號）。macOS 會擋下第一次開啟，顯示「無法驗證開發者」，
+這是正常的。
+
+1. 把「Khuimeng Harness.app」拖進「應用程式」。
+2. 點兩下開啟；出現「無法驗證開發者」時按「完成」。
+3. 打開「系統設定」→「隱私權與安全性」。
+4. 往下找到「安全性」，在 Khuimeng Harness 旁邊按「仍要打開」。
+5. 輸入密碼，再開一次 App。
+
+每次安裝新版本都要重做一次（每個下載檔都會重新被隔離）。
+不要關閉 Gatekeeper 全域設定。
+
+若系統說 App「已損毀」，請先比對 Release 頁面 SHA256SUMS.txt 的校驗碼：
+    shasum -a 256 Khuimeng-Harness-macOS.dmg

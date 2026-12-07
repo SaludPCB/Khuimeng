@@ -46,9 +46,21 @@ how errors slip through; here that's structurally impossible.
 
 ## 🖥 Desktop app (macOS)
 
-Download from [**Releases**](https://github.com/SaludPCB/Khuimeng/releases/latest) —
-drag the `.app` into Applications. No signing server yet: on first launch,
-right-click → **Open** (standard for unsigned open-source apps).
+Download the `.dmg` from [**Releases**](https://github.com/SaludPCB/Khuimeng/releases/latest)
+and drag the app into Applications.
+
+**First launch (unsigned build).** The app is ad-hoc signed, not notarized by Apple —
+this is a free, donation-funded project without an Apple Developer account. macOS will
+block the first launch with *“Apple could not verify…”*. That is expected:
+
+1. Open **System Settings → Privacy & Security**
+2. Scroll to Security and click **Open Anyway** next to *Khuimeng Harness*
+3. Enter your password, then open the app again
+
+Repeat this **every time you install a new version** (each download is quarantined
+again). Don't disable Gatekeeper globally. If macOS says the app *is damaged*, check
+your download against `SHA256SUMS.txt` on the release page. The same steps ship inside
+the DMG as `FIRST-RUN.txt`.
 
 - **Three-seat pipeline** with dual gate, report history, and circuit breaker
   (`max_iterations: 3` → escalates to a human)

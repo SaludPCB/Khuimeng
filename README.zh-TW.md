@@ -41,9 +41,20 @@ Anthropic、Google、DeepSeek，或任何 OpenAI 相容端點——含本地 LM 
 
 ## 🖥 桌面版（macOS）
 
-從 [**Releases**](https://github.com/SaludPCB/Khuimeng/releases/latest) 下載——
-把 `.app` 拖進應用程式即可。尚未有簽章伺服器：首次啟動請**右鍵 → 打開**
-（無簽章開源軟體的標準流程）。
+從 [**Releases**](https://github.com/SaludPCB/Khuimeng/releases/latest) 下載 `.dmg`，
+把 App 拖進「應用程式」。
+
+**第一次開啟（無簽章版）。** App 只有 ad-hoc 簽章、沒有 Apple 公證——這是免費、
+靠抖內支持的專案，沒有 Apple 開發者帳號。macOS 第一次會擋下並顯示「無法驗證
+開發者」，這是正常的：
+
+1. 打開「系統設定」→「隱私權與安全性」
+2. 往下找到「安全性」，在 Khuimeng Harness 旁邊按「仍要打開」
+3. 輸入密碼，再開一次 App
+
+**每次安裝新版本都要重做一次**（每個下載檔都會重新被隔離）。不要關閉 Gatekeeper
+全域設定。若系統說 App「已損毀」，請先比對 Release 頁面 `SHA256SUMS.txt` 的校驗碼。
+DMG 裡也有一份 `FIRST-RUN.txt` 寫著同樣的步驟。
 
 - **三席位管道**：雙門檻、報告歷史、熔斷轉人工（`max_iterations: 3`）
 - **真工具**：native tool calling，8 個內建工具，全部經三段權限門（詢問/半自動/全自動）與沙箱：

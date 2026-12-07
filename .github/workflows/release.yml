@@ -43,13 +43,45 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent "Khuimeng Harness.app" "Khuimeng-Harness-macOS.zip"
           mkdir -p dmg-src
           cp -R "Khuimeng Harness.app" dmg-src/
+          # 無簽章會被 Gatekeeper 擋——操作說明放 DMG 根目錄，拖 App 之前就看得到
+          cp ../../docs/FIRST-RUN.txt dmg-src/FIRST-RUN.txt
           ln -s /Applications dmg-src/Applications
           hdiutil create -volname "Khuimeng Harness" -srcfolder dmg-src -ov -format UDZO "Khuimeng-Harness-macOS.dmg"
+
+      - name: Checksums
+        run: |
+          cd app/release
+          shasum -a 256 Khuimeng-Harness-macOS.dmg Khuimeng-Harness-macOS.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
+          # body 會排在自動生成的 changelog 前面
+          body: |
+            ## ⚠️ First launch / 第一次開啟
+
+            This build is **not notarized by Apple** (free, donation-funded project).
+            macOS will block the first launch — that is expected:
+
+            1. Drag the app into Applications, double-click, click **Done** on the warning
+            2. **System Settings → Privacy & Security → Open Anyway**
+            3. Enter your password, then open the app again
+
+            Repeat this **every time you install a new version**. Don't disable Gatekeeper
+            globally. Details: `FIRST-RUN.txt` inside the DMG. Verify your download with
+            `SHA256SUMS.txt`.
+
+            這個版本沒有 Apple 公證（免費、靠抖內支持），第一次開啟會被 macOS 擋下，屬正常：
+
+            1. 拖進「應用程式」→ 點兩下 → 警告視窗按「完成」
+            2. 「系統設定」→「隱私權與安全性」→ 在 Khuimeng Harness 旁按「仍要打開」
+            3. 輸入密碼，再開一次 App
+
+            **每次換新版都要重做一次**，不要關閉 Gatekeeper 全域設定。詳細步驟在 DMG 裡的
+            `FIRST-RUN.txt`；下載校驗碼在 `SHA256SUMS.txt`。
           files: |
             app/release/Khuimeng-Harness-macOS.zip
             app/release/Khuimeng-Harness-macOS.dmg
+            app/release/SHA256SUMS.txt
           generate_release_notes: true
