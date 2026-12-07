@@ -1,6 +1,6 @@
 import { app, BrowserWindow, Menu, type MenuItemConstructorOptions } from "electron";
 import { existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { setLang } from "../../src/i18n";
 import { APP_VERSION, EngineHost } from "./engine";
 import { registerEngineIpc } from "./ipc";
@@ -91,11 +91,14 @@ function createWindow(): BrowserWindow {
 }
 
 app.whenReady().then(() => {
-  // macOS：把自製 icon 設進 Dock（啟動器 execv 成 Electron 後，Dock tile 屬於
-  // Electron.app——Info.plist 的 icns 不會被採用，必須在執行期指定）
+  // macOS：只有「裸 Electron」執行（開發模式 electron .／舊啟動器 execv）才需要在執行期
+  // 指定 Dock icon——那時 Dock tile 屬於 Electron.app，Info.plist 的 icns 不會被採用。
+  // 正式 bundle 的 Dock／About 都吃 Info.plist 的 khuimeng.icns；執行期再覆蓋，Dock 就會跟
+  // About 對不上（iconPath 只在 Linux／Windows 生效，macOS 的 About 一律顯示 bundle icon）
   const icon = resolve(__dirname, "../../assets/dock-icon.png");
   const hasIcon = existsSync(icon);
-  if (process.platform === "darwin" && hasIcon) {
+  const bareElectron = basename(process.execPath) === "Electron";
+  if (process.platform === "darwin" && bareElectron && hasIcon) {
     try {
       app.dock?.setIcon(icon);
     } catch {

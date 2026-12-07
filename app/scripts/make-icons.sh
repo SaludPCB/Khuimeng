@@ -190,21 +190,24 @@ NODE
     cat > /tmp/icon-render-elec.cjs <<'NODE'
 const { app, BrowserWindow } = require("electron");
 const fs = require("fs");
+// 輸出目錄由外層帶入（不寫死絕對路徑）
+const outDir = process.env.ICONS_OUT;
 app.whenReady().then(async () => {
+  fs.mkdirSync(outDir, { recursive: true });
   for (const name of ["a", "b", "c"]) {
     const svg = fs.readFileSync(`/tmp/icon-${name}.svg`, "utf8");
     const win = new BrowserWindow({ show: false, width: 1024, height: 1024, webPreferences: { offscreen: true } });
     await win.loadURL("data:text/html,<body style='margin:0'>" + encodeURIComponent(svg) + "</body>");
     await new Promise((r) => setTimeout(r, 300));
     const img = await win.webContents.capturePage();
-    fs.writeFileSync(`/Users/kdm4/Desktop/coinwork/Khuimeng/release/icons/${name}.png`, img.toPNG());
+    fs.writeFileSync(`${outDir}/${name}.png`, img.toPNG());
     win.destroy();
     console.log(`rendered ${name}.png`);
   }
   app.quit();
 });
 NODE
-    npx electron /tmp/icon-render-elec.cjs
+    ICONS_OUT="$PWD/$OUT" npx electron /tmp/icon-render-elec.cjs
   fi
 fi
 

@@ -24,10 +24,11 @@ cp -R "$ELECTRON_APP" "$OUT_APP"
 mv "$OUT_APP/Contents/MacOS/Electron" "$OUT_APP/Contents/MacOS/$NAME"
 
 # icns：由 1024px PNG 產生 iconset
-# 圖來源：app/assets/icons/{a|b|c}.png（make-icons.sh 產生的 lo-fi 變體，已進版控），
-# 預設 b（暖色夕陽）；可用 ICON_VARIANT=a|c 覆蓋
+# 圖來源：app/assets/icons/*.png（a/b/c 是 make-icons.sh 產生的 lo-fi 變體；
+# d 是三色腦三角，來源 d.svg）——全部已進版控
+# 預設 d（三色腦）；可用 ICON_VARIANT=a|b|c 覆蓋
 ICONS_DIR="$APP_DIR/assets/icons"
-ICON_PNG="$ICONS_DIR/${ICON_VARIANT:-b}.png"
+ICON_PNG="$ICONS_DIR/${ICON_VARIANT:-d}.png"
 [ -s "$ICON_PNG" ] || ICON_PNG="$APP_DIR/assets/dock-icon.png"
 ICONSET="$(mktemp -d)/khuimeng.iconset"
 mkdir -p "$ICONSET"
@@ -35,7 +36,10 @@ for s in 16 32 128 256 512; do
   sips -z "$s" "$s" "$ICON_PNG" --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
   sips -z "$((s * 2))" "$((s * 2))" "$ICON_PNG" --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
 done
-iconutil -c icns "$ICONSET" -o "$OUT_APP/Contents/Resources/khuimeng.icns"
+# icns 檔名帶上來源圖的雜湊：圖一換，檔名就變。macOS 的圖示快取（IconServices）
+# 是按檔名快取的，名字不變的話 Dock 會一直顯示舊快取，重建 bundle 也刷不掉。
+ICON_NAME="khuimeng-$(shasum -a 256 "$ICON_PNG" | cut -c1-8).icns"
+iconutil -c icns "$ICONSET" -o "$OUT_APP/Contents/Resources/$ICON_NAME"
 
 # Info.plist：名稱／識別碼／版本／圖示
 PLIST="$OUT_APP/Contents/Info.plist"
@@ -47,7 +51,7 @@ pb CFBundleName "$NAME"
 pb CFBundleDisplayName "$NAME"
 pb CFBundleExecutable "$NAME"
 pb CFBundleIdentifier "dev.khuimeng.harness"
-pb CFBundleIconFile "khuimeng.icns"
+pb CFBundleIconFile "$ICON_NAME"
 pb CFBundleShortVersionString "$VERSION"
 pb CFBundleVersion "1"
 pb NSHumanReadableCopyright "Khuimeng Harness"

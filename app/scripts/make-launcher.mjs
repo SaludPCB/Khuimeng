@@ -78,12 +78,14 @@ writeFileSync(
 `,
 );
 
-// 3. 自製 lofi 風 icon：夜空＋三顆柔光星球（三體）——無文字、極簡、柔和色
+// 3. icon：來源與 bundle-macos.sh 同一張（assets/icons/<variant>.png，預設 d）——launcher 的
+//    app.icns、release bundle 的 khuimeng.icns、執行期的 dock-icon.png 才會是同一張圖。
+//    來源圖不存在時，才退回底下內附的星空三體 SVG（夜空＋三顆柔光星球——無文字、極簡、柔和色）
+const iconSource = resolve(appRoot, `assets/icons/${process.env.ICON_VARIANT ?? "d"}.png`);
 const iconSvg = resolve(iconTmp, "icon.svg");
 const iconSet = resolve(iconTmp, "icon.iconset");
-writeFileSync(
-  iconSvg,
-  `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+const iconBase = existsSync(iconSource) ? iconSource : iconSvg;
+const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
     <linearGradient id="sky" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#1c2030"/>
@@ -137,8 +139,8 @@ writeFileSync(
   <circle cx="480" cy="742" r="88" fill="url(#glow3)" opacity="0.5"/>
   <circle cx="480" cy="742" r="54" fill="url(#moon3)"/>
   <ellipse cx="512" cy="512" rx="330" ry="330" fill="none" stroke="#8a92b8" stroke-opacity="0.14" stroke-width="2.5" stroke-dasharray="3 9"/>
-</svg>
-`);
+  </svg>`;
+if (iconBase === iconSvg) writeFileSync(iconSvg, fallbackSvg);
 for (const [name, size] of [
   ["icon_512x512@2x.png", 1024],
   ["icon_512x512.png", 512],
@@ -151,7 +153,7 @@ for (const [name, size] of [
   ["icon_16x16@2x.png", 32],
   ["icon_16x16.png", 16],
 ]) {
-  execSync(`sips -s format png -z ${size} ${size} "${iconSvg}" --out "${resolve(iconSet, name)}"`, {
+  execSync(`sips -s format png -z ${size} ${size} "${iconBase}" --out "${resolve(iconSet, name)}"`, {
     stdio: "ignore",
   });
 }
@@ -200,4 +202,4 @@ try {
 rmSync(iconTmp, { recursive: true, force: true });
 
 console.log(`已建立桌面啟動器：${target}`);
-console.log("Dock icon：lofi 夜空三體（三顆柔光星球＋星空）");
+console.log(`Icon 來源：${iconBase}（與 release bundle 同一張）`);
