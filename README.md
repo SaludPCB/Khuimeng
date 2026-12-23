@@ -11,9 +11,11 @@
 > One model writes the code, a *different* model reviews it, a third runs the tests —
 > and nothing ships until both gates say yes.
 
-**Khuimeng Harness** is a desktop AI engineering workbench (macOS, Electron):
+**Khuimeng Harness** is a desktop AI engineering workbench (macOS Apple Silicon, Electron):
 three AI seats — **Coder → Viewer → Tester** — collaborate through structured Markdown reports,
 cross-verified with a **dual gate** (Viewer `approve` + Tester `pass`) before anything is delivered.
+
+![Khuimeng Harness v0.2.2 desktop demo: Coder writes and runs verify.js behind permission gates, Viewer reviews, Tester independently runs node verify.js and passes](./docs/demo-desktop.gif)
 
 ## 📐 Why: the `9.11` vs `9.2` case
 
@@ -39,15 +41,18 @@ Two things to notice:
    That's the whole point of cross-model heterogeneity. Summon a review anytime
    (`/viewer`), and nothing ships until both gates say yes.
 
-The seats are deliberately **different model families** (you can route each seat to any
+The default seat map splits roles across **different model families** (you can route each seat to any
 provider: NVIDIA NIM, OpenAI, Anthropic, Google, DeepSeek, or any OpenAI-compatible
 endpoint — including local LM Studio / Ollama). One model grading its own homework is
-how errors slip through; here that's structurally impossible.
+how errors slip through; splitting write and review across different models by default
+catches blind spots before delivery.
 
-## 🖥 Desktop app (macOS)
+## 🖥 Desktop app (macOS — Apple Silicon)
 
 Download the `.dmg` from [**Releases**](https://github.com/SaludPCB/Khuimeng/releases/latest)
 and drag the app into Applications.
+Prebuilt binaries: **macOS (Apple Silicon) only**. The CLI/TUI is tested on Linux in CI;
+Windows and desktop source builds are untested — PRs welcome.
 
 **First launch (unsigned build).** The app is ad-hoc signed, not notarized by Apple —
 this is a free, donation-funded project without an Apple Developer account. macOS will
@@ -65,11 +70,11 @@ the DMG as `FIRST-RUN.txt`.
 - **Three-seat pipeline** with dual gate, report history, and circuit breaker
   (`max_iterations: 3` → escalates to a human)
 - **Real tool use** — native tool calling with 8 built-in tools, all behind a
-  3-tier permission gate (ask / semi / auto) and a sandbox:
-  `read_file` `write_file` `list_files` `search`（workspace full-text）
-  `run_command`（whitelisted: npm / vitest / node / tsc / python / cargo / go / git …）
-  `calendar`（lunar-festival dates, no more "I can't know the date"）
-  `web_search` + `fetch_url`（live web, SSRF-guarded）
+  3-tier permission gate (ask / semi / auto), scoped to the workspace folder:
+  `read_file` `write_file` `list_files` `search` (workspace full-text)
+  `run_command` (prefix allowlist: npm / vitest / node / tsc / python / cargo / go / git …; blocks common inline-eval, chaining, and path-escape tricks on a best-effort basis; the real boundary is the approval gate and workspace cwd, not a blocklist or OS container)
+  `calendar` (lunar-festival dates, no more "I can't know the date")
+  `web_search` + `fetch_url` (live web, basic SSRF checks)
 - **Split right panel** — browse workspace files, run real interactive terminals
   (node-pty, one per pane), review the dual-gate status, all side by side
 - **Bring your own key** — per-seat provider & model, hot-swappable from Settings,
@@ -80,7 +85,7 @@ the DMG as `FIRST-RUN.txt`.
 
 ## ⌨️ TUI / CLI（npm package）
 
-The same pipeline also ships as a terminal app:
+The same pipeline also ships as a terminal app (note: the npm package is currently at `0.1.0` and lags behind the desktop app):
 
 ```bash
 npm install -g khuimeng

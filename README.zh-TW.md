@@ -11,9 +11,11 @@
 > 一個模型寫程式、*另一家*模型審查、第三個跑測試——
 > 兩道關卡都放行才交付。
 
-**Khuimeng Harness（三體動工）**是 macOS 桌面 AI 工程台（Electron）：
+**Khuimeng Harness（三體動工）**是 macOS（Apple Silicon）桌面 AI 工程台（Electron）：
 三個 AI 席位——**Coder → Viewer → Tester**——以結構化 Markdown 報告協作，
 **雙門檻**（Viewer `approve` ＋ Tester `pass`）都放行才交付。
+
+![三體動工 v0.2.2 桌面版實機演示：Coder 經權限門寫出並執行 node verify.js → Viewer 跨模型審查 → Tester 獨立執行驗證並全數通過](./docs/demo-desktop.gif)
 
 ## 📐 為什麼：`9.11` 與 `9.2` 哪個大
 
@@ -35,14 +37,15 @@
    **另一個模型家族**的 Viewer 席位會抓住它退回——這就是跨模型異質性的意義。
    隨時可用 `/viewer` 召喚審查，兩道關卡都放行才交付。
 
-三個席位刻意綁**不同模型家族**（每席可路由到任意供應商：NVIDIA NIM、OpenAI、
-Anthropic、Google、DeepSeek，或任何 OpenAI 相容端點——含本地 LM Studio／Ollama）。
-「一個模型改自己的作業」就是錯誤溜過去的方式；在這裡結構上不可能發生。
+預設席位配置將寫作與審查刻意拆到**不同模型家族**（每席皆可在設定頁或 `configs/seats.yaml`
+路由到任意供應商：NVIDIA NIM、OpenAI、Anthropic、Google、DeepSeek，或任何 OpenAI 相容端點——含本地 LM Studio／Ollama）。
+「一個模型改自己的作業」就是錯誤溜過去的方式；預設跨模型分工能把同源盲點攔在交付之前。
 
-## 🖥 桌面版（macOS）
+## 🖥 桌面版（macOS — Apple Silicon）
 
 從 [**Releases**](https://github.com/SaludPCB/Khuimeng/releases/latest) 下載 `.dmg`，
 把 App 拖進「應用程式」。
+預先打包檔僅提供 **macOS（Apple Silicon）**。CLI／TUI 在 Linux 有 CI 測試；Windows 與從原始碼建置桌面版尚未測試，歡迎 PR。
 
 **第一次開啟（無簽章版）。** App 只有 ad-hoc 簽章、沒有 Apple 公證——這是免費、
 靠抖內支持的專案，沒有 Apple 開發者帳號。macOS 第一次會擋下並顯示「無法驗證
@@ -57,11 +60,11 @@ Anthropic、Google、DeepSeek，或任何 OpenAI 相容端點——含本地 LM 
 DMG 裡也有一份 `FIRST-RUN.txt` 寫著同樣的步驟。
 
 - **三席位管道**：雙門檻、報告歷史、熔斷轉人工（`max_iterations: 3`）
-- **真工具**：native tool calling，8 個內建工具，全部經三段權限門（詢問/半自動/全自動）與沙箱：
+- **真工具**：native tool calling，8 個內建工具，全部經三段權限門（詢問/半自動/全自動），限定在工作資料夾內：
   `read_file` `write_file` `list_files` `search`（工作區全文搜尋）
-  `run_command`（白名單：npm / vitest / node / tsc / python / cargo / go / git …）
+  `run_command`（指令前綴白名單：npm / vitest / node / tsc / python / cargo / go / git …；盡力擋下常見行內執行、命令串接與路徑逃逸技巧（best-effort），真正的防線是權限門與工作區目錄，而非黑名單或作業系統層級隔離）
   `calendar`（農曆節日換算——不再說「我無法知道日期」）
-  `web_search` ＋ `fetch_url`（即時網頁，SSRF 防護）
+  `web_search` ＋ `fetch_url`（即時網頁，基本 SSRF 檢查）
 - **右欄可分割**：工作區檔案瀏覽、真互動終端機（node-pty，每 pane 一顆）、雙門檻狀態，並排作業
 - **自帶 key**：每席獨立供應商與模型，設定頁熱切換並自動寫回 `configs/seats.yaml`；
   本地模型開箱即用（LM Studio `http://127.0.0.1:1234/v1`、Ollama `http://127.0.0.1:11434/v1`）
@@ -70,7 +73,7 @@ DMG 裡也有一份 `FIRST-RUN.txt` 寫著同樣的步驟。
 
 ## ⌨️ TUI / CLI（npm 套件）
 
-同一條管道也有終端機版：
+同一條管道也有終端機版（註：npm 套件目前為 `0.1.0`，比桌面版舊）：
 
 ```bash
 npm install -g khuimeng
