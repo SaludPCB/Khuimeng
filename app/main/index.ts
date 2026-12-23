@@ -2,8 +2,13 @@ import { app, BrowserWindow, Menu, shell, type MenuItemConstructorOptions } from
 import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { getLang, setLang } from "../../src/i18n";
+import { applyLoginShellPath } from "../../src/tools/login-path";
 import { APP_VERSION, EngineHost } from "./engine";
 import { registerEngineIpc } from "./ipc";
+
+// 從 Dock／Finder 開啟時 PATH 只有 /usr/bin:/bin:/usr/sbin:/sbin，Homebrew／nvm 的
+// node、npm、npx、tsc 都找不到——在任何工具或終端機啟動前，先補上登入 shell 的 PATH
+applyLoginShellPath();
 
 // 裸 Electron 執行時 app 名稱預設是 "Electron"——先改名，
 // 選單列／About 面板／Dock 都會顯示 Khuimeng Harness（正式 bundle 的 Info.plist 亦同）

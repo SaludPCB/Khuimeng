@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { loadSeats } from "../src/agent/seat-loader";
+import { setLang } from "../src/i18n";
 import {
   executeCommand,
   parseCommand,
@@ -146,5 +147,17 @@ describe("輔助函式", () => {
     expect(preview).toContain("行 9");
     expect(preview).toContain("後續 90 行");
     expect(reportPreview("短文", 10)).toBe("短文");
+  });
+
+  it("reportPreview 英文介面：折疊提示不能出現中文", () => {
+    const body = Array.from({ length: 100 }, (_, i) => `line ${i}`).join("\n");
+    setLang("en");
+    try {
+      const preview = reportPreview(body, 10);
+      expect(preview).toContain("90 more lines");
+      expect(preview).not.toMatch(/[\u4e00-\u9fff]/);
+    } finally {
+      setLang("zh-TW");
+    }
   });
 });

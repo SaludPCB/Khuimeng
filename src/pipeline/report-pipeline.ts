@@ -9,7 +9,7 @@ import {
   type SandboxInfo,
 } from "../tools/sandbox";
 import { makeFileTools } from "../tools/file-tools";
-import { ApprovalGate, type ApprovalMode, type AskFn } from "../tools/approval";
+import { roleGate, type ApprovalMode, type AskFn } from "../tools/approval";
 import { NATIVE_TOOLS, runAgentLoop } from "../tools/agent-loop";
 import { loadSkills, renderSkillsPrompt, skillsForRole } from "../agent/skills";
 import { createProvider, type ProviderRegistry } from "../llm/factory";
@@ -435,22 +435,12 @@ export class ReportPipeline {
     //   coder：寫+跑，依 approval 門（批次預設 auto）
     //   tester：禁寫、可跑測試（跑的門隨 approval）
     //   viewer：禁寫禁跑（唯讀審查）
+    //   （矩陣本體在 roleGate；tester 禁寫寫死在門裡，auto 模式也繞不過）
     const base = this.approval;
-    const gate = (() => {
-      if (role === "coder") return new ApprovalGate(base ?? { mode: "auto" });
-      if (role === "tester") {
-        const filterAsk = base?.ask
-          ? async (req: { op: import("../tools/approval").ApprovalRequest["op"]; detail: string }) =>
-              req.op === "write_file" ? ("no" as const) : base.ask!(req)
-          : async () => "no" as const;
-        return new ApprovalGate(
-          base?.mode === "auto"
-            ? { mode: "auto", ask: filterAsk }
-            : { mode: "semi", ask: filterAsk },
-        );
-      }
-      return new ApprovalGate({ mode: "semi", ask: async () => "no" });
-    })();
+    const gate =
+      role === "coder"
+        ? roleGate("coder", base?.mode ?? "auto", base?.ask)
+        : roleGate(role, base?.mode ?? "semi", base?.ask);
     // 工具額度：viewer 唯讀審查從簡；coder/tester 要寫要跑給足
     const toolBudget = role === "viewer" ? 16 : 28;
     return runAgentLoop(agent, {

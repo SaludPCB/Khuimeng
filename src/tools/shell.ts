@@ -54,13 +54,29 @@ const ALLOW_PREFIXES: readonly string[] = [
  *   - 行內程式碼（node/npx/tsx -e/--eval）：等於任意代碼執行，繞過一切圍欄
  *   - 特殊符號（; | & ` 與 $(…)）：命令串接/替換注入
  *   - 路徑逃逸（../ 與絕對路徑參數、~/）：指令參數不受 cwd 圍欄保護
+ * v0.2.2 補強：
+ *   - python -c（含 python3、-Ic 這類合併旗標、-c"..." 黏著寫法）與 node -p/--print：同屬行內程式碼
+ *   - 換行字元：sh 會把換行當成指令分隔，「白名單指令＋換行＋任意指令」可繞過白名單
+ *   - shell 展開：$VAR／${…}／$'…'、~user、{a,b}、here-doc（<<）、process substitution
+ *     ——都能在執行前變出 -c 或工作區外的絕對路徑
+ *   - 絕對路徑也擋 = < > { , 後面的寫法（--file=/x、>/x、{/x,}）
+ *   - find 的 -exec／-delete 這類動作旗標：等於執行任意指令或大量刪檔
+ *   - 比對時同時檢查「去掉引號與反斜線」的版本：shell 會先拿掉它們再執行，
+ *     "-c"、-\c、cat "/etc/hosts" 這類寫法才不會溜過
+ * 注意：這是盡力而為的黑名單，不是作業系統層級的隔離；真正的防線是權限門＋工作區範圍。
  */
 const DENY_PATTERNS: readonly RegExp[] = [
   /\b(node|npx|tsx)\b[^|;&`]*\s(-e|--eval)(\s|$)/,
-  /[;|&`]|\$\(/,
+  /\bnode\b[^|;&`]*\s(-[A-Za-z]*[ep][A-Za-z]*|--eval|--print)(=|\s|$)/,
+  /\bpython[\d.]*\b(?:\s+(?:-[WX]\s*\S+|--?[A-Za-z][\w-]*))*\s+-[A-Za-z]*c/,
+  /[;|&`\n\r]|\$\(/,
+  /\$[A-Za-z_{('"]/,
+  /<<|[<>]\(/,
+  /\{[^}\s]*,[^}\s]*\}/,
+  /\bfind\b.*\s-(exec|execdir|ok|okdir|delete|fprint0?|fprintf|fls)\b/,
   /\.\./,
-  /(^|\s)=?~\//,
-  /(^|\s)\/[^\s]*/,
+  /(^|[\s=])~/,
+  /(^|[\s=<>{,])\//,
   /\brm\s+(-[a-z]*r[a-z]*f|-[a-z]*f[a-z]*r|--recursive)/i,
   /\bsudo\b/i,
   /\bshutdown\b|\breboot\b/i,
@@ -79,8 +95,14 @@ export function isAllowedCommand(cmd: string): boolean {
   return ALLOW_PREFIXES.some((p) => trimmed === p || trimmed.startsWith(`${p} `));
 }
 
+/** shell 執行前會拿掉的引號與反斜線：比對時兩個版本都檢查 */
+function stripShellQuoting(cmd: string): string {
+  return cmd.replace(/["'\\]/g, "");
+}
+
 export function isDeniedPattern(cmd: string): boolean {
-  return DENY_PATTERNS.some((re) => re.test(cmd));
+  const unquoted = stripShellQuoting(cmd);
+  return DENY_PATTERNS.some((re) => re.test(cmd) || re.test(unquoted));
 }
 
 export interface RunOptions {

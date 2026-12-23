@@ -1,7 +1,8 @@
 import { app, BrowserWindow } from "electron";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setLang } from "../../src/i18n";
+import { isDeniedPattern } from "../../src/tools/shell";
 import { EngineHost } from "./engine";
 import { registerEngineIpc } from "./ipc";
 
@@ -551,7 +552,7 @@ async function main(): Promise<void> {
     ),
   );
 
-  // 21. run_command 白名單擴充回歸：python3 / grep 可跑；串接注入仍被拒
+  // 21. run_command 回歸：python3 / grep 可跑；危險指令與串接注入被拒（不實際執行危險指令）
   const py = engine.runWorkspaceCommand("python3 -c 'print(6*7)'");
   const pyRes = await py;
   check(
@@ -565,11 +566,19 @@ async function main(): Promise<void> {
     gr.code === 0 && Number(gr.output.trim()) > 0,
     gr.output.slice(0, 60),
   );
-  const dn = await engine.runWorkspaceCommand("ls; rm -rf /tmp");
+  // 21c 用「就算沒被擋、真的跑了也無害」的指令：舊版用 `ls; rm -rf /tmp`，
+  //     其實會被執行，只是一般使用者刪不掉 /tmp 才「通過」
+  let deniedMsg = "";
+  try {
+    await engine.runWorkspaceCommand("sudo -n true");
+  } catch (e) {
+    deniedMsg = (e as Error).message;
+  }
+  check("21c 手動指令：危險指令在執行前被拒", deniedMsg.length > 0, deniedMsg.slice(0, 80));
+  // 21d AI 工具路徑的串接注入：只做比對、不執行任何指令
   check(
-    "21c 串接注入仍被拒",
-    dn.code !== 0 || dn.output.includes("不在白名單") || dn.output.includes("危險"),
-    dn.output.slice(0, 80),
+    "21d AI 工具：串接注入被拒（不執行）",
+    isDeniedPattern("ls; rm -rf /tmp") && isDeniedPattern('python3 -c"print(1)"'),
   );
 
   // 22. 舊對話的模型提示：重開「上次由別的模型回答」的對話 → 提示＋一鍵切回（不自動切換）
@@ -662,6 +671,33 @@ async function main(): Promise<void> {
     await until(async () => engine.seats.seats.coder?.model === coderBefore),
     engine.seats.seats.coder?.model ?? "",
   );
+
+  // 23. 啟動時讀取 configs/providers.json（打包版沒有 .env，API key 只存在這個檔）
+  //     回歸：曾經從不讀取——啟動後第一次送出「供應商不可用」，
+  //     之後在設定面板存任一家，會用空白設定把其他家的 key 整檔覆蓋掉
+  const provRoot = "/tmp/khuimeng-e2e-provroot";
+  rmSync(provRoot, { recursive: true, force: true });
+  mkdirSync(resolve(provRoot, "configs"), { recursive: true });
+  copyFileSync(resolve(ROOT, "configs/seats.yaml"), resolve(provRoot, "configs/seats.yaml"));
+  const provFile = resolve(provRoot, "configs/providers.json");
+  writeFileSync(
+    provFile,
+    JSON.stringify({ nvidia: { apiKey: "e2e-fake-nvidia", models: ["e2e/model"] } }, null, 2),
+    "utf-8",
+  );
+  const provEngine = new EngineHost({ root: provRoot, mock: false, onExit: () => {} });
+  check(
+    "23a 啟動即讀到設定面板存的 key",
+    provEngine.getProviderSettings().providers.nvidia?.apiKey === "e2e-fake-nvidia",
+  );
+  provEngine.saveProviderSettings("openai", { apiKey: "e2e-fake-openai" });
+  const saved = JSON.parse(readFileSync(provFile, "utf-8")) as Record<string, { apiKey?: string }>;
+  check(
+    "23b 存另一家時不會覆蓋掉已存的 key",
+    saved.nvidia?.apiKey === "e2e-fake-nvidia" && saved.openai?.apiKey === "e2e-fake-openai",
+    Object.keys(saved).join(","),
+  );
+  rmSync(provRoot, { recursive: true, force: true });
 
   console.log(failures === 0 ? "E2E_PASS" : `E2E_FAILED (${failures} failures)`);
   app.quit();

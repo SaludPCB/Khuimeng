@@ -26,7 +26,7 @@ import {
   sandboxDiff,
 } from "../tools/sandbox";
 import {
-  ApprovalGate,
+  roleGate,
   type ApprovalMode,
   type ApprovalRequest,
   type AskFn,
@@ -278,23 +278,8 @@ function chatTools(ctx: TuiContext, role: PipelineRole) {
   const ask: AskFn | undefined = ctx.askApproval
     ? async (req: ApprovalRequest) => ctx.askApproval!(req.detail)
     : undefined;
-  let gate: ApprovalGate;
-  if (role === "coder") {
-    gate = new ApprovalGate({ mode: ctx.approvalMode, ask });
-  } else if (role === "tester") {
-    // tester：禁寫、可跑（跑的門隨 approval）
-    const filterAsk: AskFn = ask
-      ? async (req) => (req.op === "write_file" ? "no" : ask(req))
-      : async () => "no";
-    gate = new ApprovalGate(
-      ctx.approvalMode === "auto"
-        ? { mode: "auto", ask: filterAsk }
-        : { mode: "semi", ask: filterAsk },
-    );
-  } else {
-    // viewer：唯讀審查——寫入/執行一律拒絕
-    gate = new ApprovalGate({ mode: "semi", ask: async () => "no" });
-  }
+  // 權限矩陣見 roleGate：tester 禁寫寫死在門裡，auto 模式也繞不過
+  const gate = roleGate(role, ctx.approvalMode, ask);
   return {
     file,
     gate,
@@ -409,7 +394,7 @@ verdict: pass（模擬）。`;
 export function reportPreview(body: string, keep = 28): string {
   const lines = body.trim().split("\n");
   if (lines.length <= keep) return body.trim();
-  return `${lines.slice(0, keep).join("\n")}\n…（後續 ${lines.length - keep} 行見報告檔）`;
+  return `${lines.slice(0, keep).join("\n")}\n${t("previewMore", { n: lines.length - keep })}`;
 }
 
 async function summonRole(ctx: TuiContext, role: "viewer" | "tester"): Promise<void> {

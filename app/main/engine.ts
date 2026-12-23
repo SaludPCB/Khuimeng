@@ -44,7 +44,7 @@ import type {
   WireSeat,
 } from "../shared/protocol";
 
-export const APP_VERSION = "0.2.1"; // 顯示名「三體 Khuimeng Harness」；套件名維持 khuimeng（IP 商標考量）
+export const APP_VERSION = "0.2.2"; // 顯示名「三體 Khuimeng Harness」；套件名維持 khuimeng（IP 商標考量）
 const ROLES = ["coder", "viewer", "tester"] as const;
 
 /**
@@ -144,6 +144,10 @@ export class EngineHost implements TuiContext {
       ? resolve(process.env.KHUIMENG_WORKSPACES_FILE)
       : resolve(this.repoRoot, "reports/workspaces.json");
     this.loadWorkspaces();
+    // 設定面板存的 API key／baseUrl：一定要在建 registry 前讀進來。
+    // 打包版沒有 .env，key 只在這個檔——漏讀會讓啟動後第一次送出「供應商不可用」，
+    // 而且之後在設定面板存任一家，會用空白的記憶體設定把其他家的 key 整檔覆蓋掉
+    this.loadProviderSettings();
     if (!this.mock) this.rebuildRegistry();
     this.agentsDir = resolve(this.repoRoot, "agents");
     this.session = { name: this.uniqueSessionName() };
@@ -784,10 +788,10 @@ export class EngineHost implements TuiContext {
   ): Promise<{ output: string; code: number }> {
     const deny = [
       /rm\s+-rf\s+\/(?!\w)/,
-      /sudo/,
+      /\bsudo\b/,
       /mkfs/,
-      /dd\s+if=/,
-      /(shutdown|reboot)/,
+      /\bdd\s+if=/,
+      /\b(shutdown|reboot)\b/,
       /:\(\)\s*\{.*\};\s*:/,
       /curl[^|]*\|\s*(ba)?sh/,
       />\s*\/dev\/sd/,

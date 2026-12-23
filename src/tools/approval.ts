@@ -30,6 +30,8 @@ export interface ApprovalGateOptions {
   mode: ApprovalMode;
   /** ask/semi 需要互動詢問；未提供時 fail-closed（拒絕寫入） */
   ask?: AskFn;
+  /** 一律拒絕的操作：任何模式都不放行（含 auto），用來把角色紅線寫死 */
+  deny?: readonly ApprovalOp[];
 }
 
 /** semi 模式下需要詢問的操作（寫入、指令執行、網路外送） */
@@ -44,10 +46,12 @@ export class ApprovalGate {
   private readonly mode: ApprovalMode;
   private readonly ask?: AskFn;
   private readonly always = new Set<ApprovalOp>();
+  private readonly deny: ReadonlySet<ApprovalOp>;
 
   constructor(opts: ApprovalGateOptions) {
     this.mode = opts.mode;
     this.ask = opts.ask;
+    this.deny = new Set(opts.deny ?? []);
   }
 
   getMode(): ApprovalMode {
@@ -55,6 +59,8 @@ export class ApprovalGate {
   }
 
   async decide(req: ApprovalRequest): Promise<boolean> {
+    // 角色紅線先於模式：auto 也不能繞過（例：tester 禁寫）
+    if (this.deny.has(req.op)) return false;
     if (this.mode === "auto") return true;
     if (this.always.has(req.op)) return true;
     const needAsk =
@@ -71,4 +77,28 @@ export class ApprovalGate {
     }
     return answer === "yes";
   }
+}
+
+export type GateRole = "coder" | "viewer" | "tester";
+
+/**
+ * 三席權限矩陣（聊天召喚與管道共用，唯一出處）：
+ *   coder  — 可寫可跑，依使用者選的模式
+ *   tester — 可讀可跑、禁寫；跑的門隨模式（auto 以外一律 semi）
+ *   viewer — 唯讀：禁寫禁跑，網路外送也一律拒絕
+ */
+export function roleGate(role: GateRole, mode: ApprovalMode, ask?: AskFn): ApprovalGate {
+  if (role === "coder") return new ApprovalGate({ mode, ask });
+  if (role === "tester") {
+    return new ApprovalGate({
+      mode: mode === "auto" ? "auto" : "semi",
+      ask,
+      deny: ["write_file"],
+    });
+  }
+  return new ApprovalGate({
+    mode: "semi",
+    ask: async () => "no",
+    deny: ["write_file", "run_command"],
+  });
 }

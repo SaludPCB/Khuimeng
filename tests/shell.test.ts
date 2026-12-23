@@ -50,6 +50,84 @@ describe("白名單與危險樣式", () => {
   });
 });
 
+describe("v0.2.2 白名單補強：行內程式碼與換行", () => {
+  it.each([
+    'python -c "print(1)"',
+    "python3 -c 'import os'",
+    "python3.12 -c x",
+    "python3 -Ic x",
+    "python3 -u -c x",
+    "python3 -W ignore -c x",
+    'node -p "process.env"',
+    "node --print 1",
+    "node -pe 1",
+    "node --eval=1",
+  ])("行內程式碼一律拒：%s", (cmd) => {
+    expect(isDeniedPattern(cmd)).toBe(true);
+  });
+
+  it.each(["ls .\nwhoami", "npm test\rwhoami", "cat a.txt\n\nnode x.js"])(
+    "換行串接一律拒：%j",
+    (cmd) => {
+      expect(isDeniedPattern(cmd)).toBe(true);
+    },
+  );
+
+  it.each([
+    'python3 -c"print(1)"',
+    "python3 -c'import os'",
+    'python3 "-c" "print(1)"',
+    'python3 -\\c "print(1)"',
+    "python3 -${X:-c} 1",
+    "python3 -$'c' 1",
+    "python3 <<<'print(1)'",
+  ])("黏著、引號、跳脫、展開、here-string 的行內程式碼也拒：%s", (cmd) => {
+    expect(isDeniedPattern(cmd)).toBe(true);
+  });
+
+  it.each([
+    'cat "/etc/hosts"',
+    "cat '/etc/hosts'",
+    "cat {/etc/hosts,}",
+    "cat $HOME/.zshrc",
+    "cat ~root/.profile",
+    "cat </etc/hosts",
+    "grep --file=/etc/hosts x",
+    "echo hi >/tmp/x",
+    "cat <(ls)",
+  ])("工作區外路徑的各種寫法都拒：%s", (cmd) => {
+    expect(isDeniedPattern(cmd)).toBe(true);
+  });
+
+  it.each(["find . -name x -exec id {} +", "find . -execdir id {} +", "find . -delete"])(
+    "find 的動作旗標拒：%s",
+    (cmd) => {
+      expect(isDeniedPattern(cmd)).toBe(true);
+    },
+  );
+
+  it.each([
+    "python3 verify.py",
+    "python3 --version",
+    "python3 -m pytest -q",
+    "python3 -m pytest -c pytest.ini",
+    "python3 -m py_compile app.py",
+    "node verify.js",
+    "node --version",
+    "npx tsc -p tsconfig.json",
+    "npx vitest run",
+    'find . -name "*.ts"',
+    "grep -rn calendar src",
+    "wc -l src/index.ts",
+    "git log --oneline -5",
+    "cat package.json",
+    "echo done",
+    "npm run build -- --watch=false",
+  ])("正常指令不誤擋：%s", (cmd) => {
+    expect(isDeniedPattern(cmd)).toBe(false);
+  });
+});
+
 describe("runShell", () => {
   it("正常執行並取回輸出", async () => {
     const out = await runShell("node -e \"console.log(42)\"", { cwd: tmp() });
