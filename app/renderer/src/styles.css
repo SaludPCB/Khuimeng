@@ -216,6 +216,11 @@ html.col-resizing * {
   line-height: 1.5;
 }
 
+/* API key 保存狀態的警示（明文／讀不到） */
+.side-hint.key-warn {
+  color: var(--yellow);
+}
+
 .side-empty {
   color: var(--dim);
   font-size: 12px;

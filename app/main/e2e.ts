@@ -1,10 +1,11 @@
 import { app, BrowserWindow } from "electron";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { setLang } from "../../src/i18n";
 import { isDeniedPattern } from "../../src/tools/shell";
 import { EngineHost } from "./engine";
 import { registerEngineIpc } from "./ipc";
+import type { KeyCipher } from "./key-vault";
 
 /**
  * app 端到端測試（無頭）：隱藏視窗 + 真實 preload/IPC + DOM 斷言。
@@ -696,6 +697,52 @@ async function main(): Promise<void> {
     "23b 存另一家時不會覆蓋掉已存的 key",
     saved.nvidia?.apiKey === "e2e-fake-nvidia" && saved.openai?.apiKey === "e2e-fake-openai",
     Object.keys(saved).join(","),
+  );
+  check("23c 沒有加密器時標示為明文保存", provEngine.getProviderSettings().keyStorage === "plaintext");
+
+  // 23d–23h. API key 加密保存（v0.2.3）：用假的加密器，不碰真的鑰匙圈
+  const fakeCipher = (failDecrypt = false): KeyCipher => ({
+    available: () => true,
+    encrypt: (p) => `enc:${Buffer.from(p).toString("base64")}`,
+    decrypt: (e) => {
+      if (failDecrypt || !e.startsWith("enc:")) throw new Error("denied");
+      return Buffer.from(e.slice(4), "base64").toString();
+    },
+  });
+  writeFileSync(
+    provFile,
+    JSON.stringify({ nvidia: { apiKey: "e2e-fake-nvidia", models: ["e2e/model"] } }, null, 2),
+    "utf-8",
+  );
+  const encEngine = new EngineHost({ root: provRoot, mock: false, onExit: () => {}, keyCipher: fakeCipher() });
+  const migrated = readFileSync(provFile, "utf-8");
+  check(
+    "23d 舊版明文 key 啟動時自動改存密文，檔案裡不留明文",
+    !migrated.includes("e2e-fake-nvidia") && migrated.includes("apiKeyEnc") &&
+      encEngine.getProviderSettings().providers.nvidia?.apiKey === "e2e-fake-nvidia" &&
+      encEngine.getProviderSettings().keyStorage === "keychain",
+  );
+  check("23e providers.json 權限為 0600", (statSync(provFile).mode & 0o777) === 0o600, (statSync(provFile).mode & 0o777).toString(8));
+  encEngine.saveProviderSettings("openai", { apiKey: "e2e-fake-openai" });
+  const afterSave = JSON.parse(readFileSync(provFile, "utf-8")) as Record<string, { apiKey?: string; apiKeyEnc?: string }>;
+  check(
+    "23f 加密模式下存另一家，不會動到已存的 key",
+    Boolean(afterSave.nvidia?.apiKeyEnc) && Boolean(afterSave.openai?.apiKeyEnc) &&
+      !JSON.stringify(afterSave).includes("e2e-fake"),
+  );
+  const denyEngine = new EngineHost({ root: provRoot, mock: false, onExit: () => {}, keyCipher: fakeCipher(true) });
+  const denied = denyEngine.getProviderSettings();
+  check(
+    "23g 鑰匙圈拒絕時標記讀不到，不會清掉密文",
+    denied.unreadableKeys.includes("nvidia") && !denied.providers.nvidia?.apiKey &&
+      readFileSync(provFile, "utf-8").includes(afterSave.nvidia?.apiKeyEnc ?? "missing"),
+    denied.unreadableKeys.join(","),
+  );
+  denyEngine.saveProviderSettings("nvidia", { apiKey: "", baseUrl: "", models: ["e2e/other"] });
+  const kept = JSON.parse(readFileSync(provFile, "utf-8")) as Record<string, { apiKeyEnc?: string; models?: string[] }>;
+  check(
+    "23h 讀不到 key 時只改模型，舊密文仍保留",
+    kept.nvidia?.apiKeyEnc === afterSave.nvidia?.apiKeyEnc && kept.nvidia?.models?.[0] === "e2e/other",
   );
   rmSync(provRoot, { recursive: true, force: true });
 

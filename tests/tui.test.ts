@@ -160,4 +160,17 @@ describe("輔助函式", () => {
       setLang("zh-TW");
     }
   });
+
+  it("reportPreview 英文介面：只剩 1 行時用單數", () => {
+    const body = Array.from({ length: 11 }, (_, i) => `line ${i}`).join("\n");
+    setLang("en");
+    try {
+      const preview = reportPreview(body, 10);
+      expect(preview).toContain("(1 more line in the report file)");
+      expect(preview).not.toContain("1 more lines");
+    } finally {
+      setLang("zh-TW");
+    }
+    expect(reportPreview(body, 10)).toContain("後續 1 行");
+  });
 });

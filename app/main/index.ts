@@ -1,10 +1,11 @@
-import { app, BrowserWindow, Menu, shell, type MenuItemConstructorOptions } from "electron";
+import { app, BrowserWindow, Menu, safeStorage, shell, type MenuItemConstructorOptions } from "electron";
 import { copyFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { getLang, setLang } from "../../src/i18n";
 import { applyLoginShellPath } from "../../src/tools/login-path";
 import { APP_VERSION, EngineHost } from "./engine";
 import { registerEngineIpc } from "./ipc";
+import type { KeyCipher } from "./key-vault";
 
 // 從 Dock／Finder 開啟時 PATH 只有 /usr/bin:/bin:/usr/sbin:/sbin，Homebrew／nvm 的
 // node、npm、npx、tsc 都找不到——在任何工具或終端機啟動前，先補上登入 shell 的 PATH
@@ -274,6 +275,20 @@ function createWindow(): BrowserWindow {
   return w;
 }
 
+/**
+ * API key 加密器：macOS 用鑰匙圈（safeStorage）。
+ * Linux 若只有 basic_text（寫死的密碼，等於沒加密）就當作不可用，退回明文並在設定面板標示。
+ */
+function safeStorageCipher(): KeyCipher {
+  return {
+    available: () =>
+      safeStorage.isEncryptionAvailable() &&
+      !(process.platform === "linux" && safeStorage.getSelectedStorageBackend() === "basic_text"),
+    encrypt: (plain) => safeStorage.encryptString(plain).toString("base64"),
+    decrypt: (enc) => safeStorage.decryptString(Buffer.from(enc, "base64")),
+  };
+}
+
 app.whenReady().then(() => {
   // macOS：只有「裸 Electron」執行（開發模式 electron .／舊啟動器 execv）才需要在執行期
   // 指定 Dock icon——那時 Dock tile 屬於 Electron.app，Info.plist 的 icns 不會被採用。
@@ -303,6 +318,7 @@ app.whenReady().then(() => {
     root: ROOT,
     mock: MOCK,
     onExit: () => app.quit(),
+    keyCipher: safeStorageCipher(),
   });
   engine.attachWindow(win);
 

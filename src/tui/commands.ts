@@ -394,7 +394,9 @@ verdict: pass（模擬）。`;
 export function reportPreview(body: string, keep = 28): string {
   const lines = body.trim().split("\n");
   if (lines.length <= keep) return body.trim();
-  return `${lines.slice(0, keep).join("\n")}\n${t("previewMore", { n: lines.length - keep })}`;
+  const more = lines.length - keep;
+  // 英文要分單複數（1 more line／2 more lines）
+  return `${lines.slice(0, keep).join("\n")}\n${more === 1 ? t("previewMoreOne") : t("previewMore", { n: more })}`;
 }
 
 async function summonRole(ctx: TuiContext, role: "viewer" | "tester"): Promise<void> {

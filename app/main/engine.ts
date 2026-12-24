@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { dialog, shell, type BrowserWindow } from "electron";
 // ── 引擎：直接 import 上一層 src/（零改動重用） ──
@@ -33,6 +33,14 @@ import {
 import { getLang, setLang as setEngineLang, t } from "../../src/i18n";
 import { loadEnvIfPresent } from "../../src/dotenv-lite";
 import { PtyManager } from "./pty";
+import {
+  keyStorageMode,
+  openVault,
+  sealRecord,
+  type KeyCipher,
+  type KeyStorage,
+  type StoredRecord,
+} from "./key-vault";
 import type {
   ApprovalAnswer,
   EngineEvent,
@@ -44,7 +52,7 @@ import type {
   WireSeat,
 } from "../shared/protocol";
 
-export const APP_VERSION = "0.2.2"; // 顯示名「三體 Khuimeng Harness」；套件名維持 khuimeng（IP 商標考量）
+export const APP_VERSION = "0.2.3"; // 顯示名「三體 Khuimeng Harness」；套件名維持 khuimeng（IP 商標考量）
 const ROLES = ["coder", "viewer", "tester"] as const;
 
 /**
@@ -68,6 +76,12 @@ export class EngineHost implements TuiContext {
     string,
     { apiKey?: string; baseUrl?: string; models?: string[] }
   > = {};
+  /** providers.json 檔案裡的樣子（key 可能是密文）；存檔時其他家原樣寫回 */
+  private providerStored: Record<string, StoredRecord> = {};
+  /** 有密文但解不開的供應商（例如鑰匙圈詢問時按了拒絕） */
+  private unreadableKeys: string[] = [];
+  /** API key 加密器（打包版＝safeStorage／macOS 鑰匙圈）；null＝明文保存 */
+  private readonly keyCipher: KeyCipher | null;
   private readonly providersFile: string;
   /** App 偏好（configs/app.json）：權限模式等跨重啟設定 */
   private readonly prefsFile: string;
@@ -129,9 +143,10 @@ export class EngineHost implements TuiContext {
   /** 席位連線檢測的串行佇列（避免同時轟端點互相擠壓） */
   private checkQueue: Promise<unknown> = Promise.resolve();
 
-  constructor(opts: { root: string; mock: boolean; onExit: () => void }) {
+  constructor(opts: { root: string; mock: boolean; onExit: () => void; keyCipher?: KeyCipher | null }) {
     this.mock = opts.mock;
     this.repoRoot = opts.root;
+    this.keyCipher = opts.keyCipher ?? null;
     // 專案 .env 自動載入（已 export 的環境變數優先），與 cli.ts 同義
     loadEnvIfPresent(resolve(this.repoRoot, ".env"));
     this.seats = loadSeats(resolve(this.repoRoot, "configs/seats.yaml"));
@@ -528,32 +543,79 @@ export class EngineHost implements TuiContext {
   private loadProviderSettings(): void {
     try {
       if (existsSync(this.providersFile)) {
-        this.providerSettings = JSON.parse(readFileSync(this.providersFile, "utf-8"));
+        const opened = openVault(JSON.parse(readFileSync(this.providersFile, "utf-8")), this.keyCipher);
+        this.providerSettings = opened.view;
+        this.providerStored = opened.stored;
+        this.unreadableKeys = opened.unreadable;
+        // 舊版明文 key 自動改存密文；沒變動也把檔案權限收緊成只有自己能讀
+        if (opened.changed) this.writeProvidersFile();
+        else this.tightenProvidersFile();
       }
     } catch {
       // 壞檔忽略，回到 env 預設
     }
   }
 
+  /** 寫 providers.json：只有自己能讀寫（0600） */
+  private writeProvidersFile(): void {
+    mkdirSync(resolve(this.repoRoot, "configs"), { recursive: true });
+    writeFileSync(this.providersFile, JSON.stringify(this.providerStored, null, 2), {
+      encoding: "utf-8",
+      mode: 0o600,
+    });
+    this.tightenProvidersFile();
+  }
+
+  private tightenProvidersFile(): void {
+    try {
+      // writeFileSync 的 mode 只在新建檔案時生效，既有檔案要另外 chmod
+      chmodSync(this.providersFile, 0o600);
+    } catch {
+      // 權限改不了不阻斷
+    }
+  }
+
   getProviderSettings(): {
     providers: Record<string, { apiKey?: string; baseUrl?: string; models?: string[] }>;
     envKeys: Record<string, boolean>;
+    keyStorage: KeyStorage;
+    plaintextKeys: string[];
+    unreadableKeys: string[];
   } {
-    return { providers: this.providerSettings, envKeys: this.providerKeyStatus() };
+    return {
+      providers: this.providerSettings,
+      envKeys: this.providerKeyStatus(),
+      keyStorage: keyStorageMode(this.keyCipher),
+      plaintextKeys: Object.keys(this.providerStored).filter((p) => Boolean(this.providerStored[p]?.apiKey)),
+      unreadableKeys: [...this.unreadableKeys],
+    };
   }
 
   saveProviderSettings(
     provider: string,
     data: { apiKey?: string; baseUrl?: string; models?: string[] },
   ): void {
-    const clean: { apiKey?: string; baseUrl?: string; models?: string[] } = {};
-    if (data.apiKey) clean.apiKey = data.apiKey;
-    if (data.baseUrl) clean.baseUrl = data.baseUrl;
-    if (data.models && data.models.length > 0) clean.models = data.models.filter(Boolean);
-    if (Object.keys(clean).length === 0) delete this.providerSettings[provider];
-    else this.providerSettings[provider] = clean;
-    mkdirSync(resolve(this.repoRoot, "configs"), { recursive: true });
-    writeFileSync(this.providersFile, JSON.stringify(this.providerSettings, null, 2), "utf-8");
+    const sealed = sealRecord(
+      data,
+      this.keyCipher,
+      this.providerStored[provider],
+      this.unreadableKeys.includes(provider),
+    );
+    if (Object.keys(sealed).length === 0) {
+      delete this.providerStored[provider];
+      delete this.providerSettings[provider];
+      this.unreadableKeys = this.unreadableKeys.filter((p) => p !== provider);
+    } else {
+      this.providerStored[provider] = sealed;
+      const clean: { apiKey?: string; baseUrl?: string; models?: string[] } = {};
+      if (data.apiKey) clean.apiKey = data.apiKey;
+      if (sealed.baseUrl) clean.baseUrl = sealed.baseUrl;
+      if (sealed.models) clean.models = sealed.models;
+      this.providerSettings[provider] = clean;
+      // 重新填了 key 就不再算「解不開」；沒填而保留舊密文的維持原狀
+      if (data.apiKey) this.unreadableKeys = this.unreadableKeys.filter((p) => p !== provider);
+    }
+    this.writeProvidersFile();
     if (!this.mock) this.rebuildRegistry();
   }
 
@@ -599,7 +661,7 @@ export class EngineHost implements TuiContext {
   revealProviders(): void {
     mkdirSync(resolve(this.repoRoot, "configs"), { recursive: true });
     if (!existsSync(this.providersFile)) {
-      writeFileSync(this.providersFile, "{}", "utf-8");
+      writeFileSync(this.providersFile, "{}", { encoding: "utf-8", mode: 0o600 });
     }
     shell.showItemInFolder(this.providersFile);
   }

@@ -153,6 +153,12 @@ export interface EngineBridge {
   getProviderSettings(): Promise<{
     providers: Record<string, { apiKey?: string; baseUrl?: string; models?: string[] }>;
     envKeys: Record<string, boolean>;
+    /** 新存的 key 用什麼方式保存：keychain＝macOS 鑰匙圈加密；plaintext＝明文 */
+    keyStorage: "keychain" | "plaintext";
+    /** 目前以明文存放的供應商 */
+    plaintextKeys: string[];
+    /** 有密文但解不開的供應商（需重新輸入） */
+    unreadableKeys: string[];
   }>;
   /** 保存供應商設定（寫 configs/providers.json＋熱重建 registry） */
   saveProviderSettings(

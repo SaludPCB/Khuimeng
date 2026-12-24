@@ -439,6 +439,11 @@ export function SettingsModal({
   const [section, setSection] = useState<Section>("general");
   const [prov, setProv] = useState<Record<string, ProvSetting>>({});
   const [envKeys, setEnvKeys] = useState<Record<string, boolean>>({});
+  const [keyInfo, setKeyInfo] = useState<{
+    storage: "keychain" | "plaintext";
+    plaintext: string[];
+    unreadable: string[];
+  } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [available, setAvailable] = useState<Record<string, string[]>>({});
 
@@ -448,6 +453,7 @@ export function SettingsModal({
       .then((d) => {
         setProv(d.providers);
         setEnvKeys(d.envKeys);
+        setKeyInfo({ storage: d.keyStorage, plaintext: d.plaintextKeys, unreadable: d.unreadableKeys });
       })
       .catch(() => undefined);
   };
@@ -660,6 +666,21 @@ export function SettingsModal({
                     onFetch={() => fetchModels(p)}
                   />
                 ))}
+                {keyInfo && keyInfo.unreadable.length > 0 && (
+                  <div className="side-hint key-warn">
+                    {ui("keyUnreadable", { names: keyInfo.unreadable.join(", ") })}
+                  </div>
+                )}
+                {keyInfo && (
+                  <div className={keyInfo.storage === "keychain" ? "side-hint" : "side-hint key-warn"}>
+                    {keyInfo.storage === "keychain" ? ui("keyStoreKeychain") : ui("keyStorePlain")}
+                  </div>
+                )}
+                {keyInfo && keyInfo.storage === "keychain" && keyInfo.plaintext.length > 0 && (
+                  <div className="side-hint key-warn">
+                    {ui("keyStorePartial", { names: keyInfo.plaintext.join(", ") })}
+                  </div>
+                )}
                 <div className="side-hint">{ui("keyHint")}</div>
               </>
             )}

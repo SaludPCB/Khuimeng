@@ -1,5 +1,36 @@
 # Changelog
 
+Versions v0.2.0 and later are desktop app releases (`app/package.json`). The npm CLI package (`package.json`) is still at 0.1.0.
+
+## v0.2.3 — unreleased
+
+- API keys saved in Settings are now encrypted with the macOS Keychain (Electron `safeStorage`). Keys left in plain text by older versions are migrated automatically on first launch. If the Keychain is unavailable, keys stay in plain text and Settings says so. `providers.json` is now written with owner-only permissions (0600)
+- `fetch_url` now checks every IP address a hostname resolves to, inside the lookup used for the actual connection, so a public name that resolves to a private address (DNS rebinding) is refused. It also blocks IPv4-mapped IPv6, `fc00::/7`, `fe80::/10`, NAT64/6to4 forms of private IPv4, `100.64.0.0/10`, and `localhost.` / `*.localhost`. Response bodies are capped while streaming instead of after download
+- Settings no longer claims that API keys load only from `.env` and need a restart; saved keys take effect immediately
+- English fold hint says "1 more line" instead of "1 more lines"
+- GitHub Actions: `actions/checkout@v7`, `actions/setup-node@v7`, `softprops/action-gh-release@v3` (Node 24 runtime)
+
+## v0.2.2 — 2026-12-23
+
+- Desktop app finds `node`, `npm` and other Homebrew/nvm tools when launched from the Dock or Finder (reads the login shell's PATH)
+- API keys saved in Settings are loaded at startup; previously the first send failed and saving one provider could wipe the others
+- Tool permissions: Tester can never write files and Viewer is read-only in every approval mode; the command allowlist blocks more inline-eval, chaining, expansion and path-escape forms (best-effort, not an OS sandbox)
+- README: desktop demo GIF, Apple Silicon note
+
+## v0.2.1 — 2026-12-08
+
+- Packaged app runs from its bundle and keeps writable data (settings, sessions, reports) in the user data folder
+- First-run Gatekeeper guidance (`FIRST-RUN.txt`) and `SHA256SUMS.txt` with each release
+- Help, slash-command hints and the menu bar follow the UI language
+- Each conversation remembers which model it used; each seat is told which model it actually is
+- Donate button (Ko-fi by default, configurable via `configs/app.json`)
+
+## v0.2.0 — 2026-11-29
+
+- Desktop app (Electron, macOS Apple Silicon) with native tool calling and `search`, `fetch_url`, `web_search` and calendar tools
+- GitHub Actions release workflow: tag → build → DMG/zip → GitHub Release
+- Expanded `run_command` allowlist (python, make, cargo, go, dotnet and more)
+
 ## v0.1.0 — first public release
 
 - Report-driven pipeline: Coder → Viewer → Tester exchanging Markdown reports (five-field YAML frontmatter), fail-closed verdict domains
