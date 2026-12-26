@@ -81,6 +81,10 @@ khuimeng --mock "寫一個 add(a, b) 函式"   # 免 API key 跑完整條管道
 khuimeng tui                              # 互動終端機
 ```
 
+CLI 和 TUI 會將管道報告存到啟動 Khuimeng 時的工作目錄下的 `./reports/pipeline`。
+在同一個目錄執行 `khuimeng watch tester --once` 即可查看最新的 Tester 報告。
+若要自訂目錄，請在執行管道和 `watch` 時指定相同的 `--reports-dir <路徑>`。
+
 ![TUI demo](./docs/demo.gif)
 
 管道模式結束碼：`0` 交付 | `1` 熔斷 | `2` 參數錯誤。
