@@ -30,6 +30,7 @@ import {
 // Exit codes: 0=delivered | 1=circuit_break | 2=usage error / validation failure
 
 const VERSION = "0.1.0";
+const DEFAULT_REPORTS_DIR = "reports/pipeline";
 
 // 早期掃描 --lang，讓 --help 與所有訊息即刻套用語系
 const rawArgv = process.argv.slice(2);
@@ -64,7 +65,7 @@ watch 語義：啟動時進入待命（舊報告只在「上次」一行帶過�
   --mock, --dry-run          mock 模式，以內建模擬報告跑通全鏈
   -f, --task-file <路徑>      任務書從檔案讀入（之後的位置參數忽略）
   --max-iterations <N>       覆寫熔斷上限（預設讀 seats.yaml，當前 3）
-  --reports-dir <路徑>        報告輸出目錄（預設 reports/pipeline）
+  --reports-dir <路徑>        報告輸出目錄（預設為工作目錄下的 ${DEFAULT_REPORTS_DIR}）
   --signature <名稱>          報告檔名署名
   --lang en | zh-TW           介面語系（en 同時切換英文角色檔）
   --sandbox                  啟用沙箱＋檔案手（coder 真的寫檔；worktree 隔離）\n  --json                     只輸出機器可讀 JSON（抑制過程 log）
@@ -96,7 +97,7 @@ Flags:
   --mock, --dry-run          Mock mode with built-in simulated reports
   -f, --task-file <path>      Read the task from a file
   --max-iterations <N>       Override the circuit-breaker limit (seats.yaml default: 3)
-  --reports-dir <path>        Report output directory (default reports/pipeline)
+  --reports-dir <path>        Report output directory (default ${DEFAULT_REPORTS_DIR} under the working directory)
   --signature <name>          Report filename signature
   --lang en | zh-TW           UI language (en also switches English role files)
   --sandbox                  Enable sandbox + file tools (coder writes real files; worktree-isolated)\n  --json                     Machine-readable JSON output only
@@ -199,7 +200,7 @@ function runSandboxCommand(argv: string[], repoRoot: string): number {
 
 function runWatchCommand(argv: string[]): number {
   let role = "";
-  let reportsDir = "reports/pipeline";
+  let reportsDir = DEFAULT_REPORTS_DIR;
   let once = false;
   let match: string | undefined;
   for (let i = 0; i < argv.length; i++) {
@@ -385,9 +386,7 @@ async function runMain(argv: string[]): Promise<void> {
     registry,
     mock: args.mock,
     agentsDir: resolve(root, "agents"),
-    reportsDir: args.reportsDir
-      ? resolve(args.reportsDir)
-      : resolve(root, "reports/pipeline"),
+    reportsDir: resolve(args.reportsDir ?? DEFAULT_REPORTS_DIR),
     maxIterations: args.maxIterations,
     signature: args.signature,
     sandbox: args.sandbox,
@@ -443,7 +442,7 @@ if (argv[0] === "sandbox") {
   }
   const root = resolve(import.meta.dirname, "..");
   const { runTui } = await import("../src/tui/app");
-  runTui({ mock, root });
+  runTui({ mock, root, reportsDir: resolve(DEFAULT_REPORTS_DIR) });
 } else if (argv[0] === "watch") {
   const code = runWatchCommand(argv.slice(1));
   // 失敗立即退出；成功交還事件迴圈——

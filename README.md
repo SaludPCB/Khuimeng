@@ -93,6 +93,11 @@ khuimeng --mock "write an add(a, b) function"   # full pipeline, no API key
 khuimeng tui                                    # interactive terminal UI
 ```
 
+The CLI and TUI save pipeline reports in `./reports/pipeline` under the directory
+where you start Khuimeng. Run `khuimeng watch tester --once` there to see the latest
+Tester report. To use another directory, pass the same `--reports-dir <path>` to
+the pipeline and `watch` commands.
+
 ![TUI demo](./docs/demo.gif)
 
 Pipeline mode reports exit codes: `0` delivered | `1` circuit_break | `2` validation error.
