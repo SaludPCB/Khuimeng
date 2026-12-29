@@ -2,7 +2,7 @@
 
 Versions v0.2.0 and later are desktop app releases (`app/package.json`). The npm CLI package (`package.json`) is still at 0.1.0.
 
-## v0.2.3 — unreleased
+## v0.2.3 — 2026-12-29
 
 - API keys saved in Settings are now encrypted with the macOS Keychain (Electron `safeStorage`). Keys left in plain text by older versions are migrated automatically on first launch. If the Keychain is unavailable, keys stay in plain text and Settings says so. `providers.json` is now written with owner-only permissions (0600)
 - `fetch_url` now checks every IP address a hostname resolves to, inside the lookup used for the actual connection, so a public name that resolves to a private address (DNS rebinding) is refused. It also blocks IPv4-mapped IPv6, `fc00::/7`, `fe80::/10`, NAT64/6to4 forms of private IPv4, `100.64.0.0/10`, and `localhost.` / `*.localhost`. Response bodies are capped while streaming instead of after download
