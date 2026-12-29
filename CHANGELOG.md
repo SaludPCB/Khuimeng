@@ -8,6 +8,7 @@ Versions v0.2.0 and later are desktop app releases (`app/package.json`). The npm
 - `fetch_url` now checks every IP address a hostname resolves to, inside the lookup used for the actual connection, so a public name that resolves to a private address (DNS rebinding) is refused. It also blocks IPv4-mapped IPv6, `fc00::/7`, `fe80::/10`, NAT64/6to4 forms of private IPv4, `100.64.0.0/10`, and `localhost.` / `*.localhost`. Response bodies are capped while streaming instead of after download
 - Settings no longer claims that API keys load only from `.env` and need a restart; saved keys take effect immediately
 - English fold hint says "1 more line" instead of "1 more lines"
+- CLI: pipeline reports and `khuimeng watch` now default to `reports/pipeline` in the current working directory instead of the package folder, so `npx` users can find them; `--reports-dir` still overrides it ([#5](https://github.com/SaludPCB/Khuimeng/pull/5)). This ships to npm with the next CLI release
 - GitHub Actions: `actions/checkout@v7`, `actions/setup-node@v7`, `softprops/action-gh-release@v3` (Node 24 runtime)
 
 ## v0.2.2 — 2026-12-23
