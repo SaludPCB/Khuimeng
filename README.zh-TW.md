@@ -73,7 +73,7 @@ DMG 裡也有一份 `FIRST-RUN.txt` 寫著同樣的步驟。
 
 ## ⌨️ TUI / CLI（npm 套件）
 
-同一條管道也有終端機版（註：npm 套件目前為 `0.1.0`，比桌面版舊）：
+同一條管道也有終端機版：
 
 ```bash
 npm install -g khuimeng

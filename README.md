@@ -85,7 +85,7 @@ the DMG as `FIRST-RUN.txt`.
 
 ## ⌨️ TUI / CLI（npm package）
 
-The same pipeline also ships as a terminal app (note: the npm package is currently at `0.1.0` and lags behind the desktop app):
+The same pipeline also ships as a terminal app:
 
 ```bash
 npm install -g khuimeng

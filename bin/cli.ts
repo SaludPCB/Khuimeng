@@ -29,7 +29,7 @@ import {
 //
 // Exit codes: 0=delivered | 1=circuit_break | 2=usage error / validation failure
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.3";
 const DEFAULT_REPORTS_DIR = "reports/pipeline";
 
 // 早期掃描 --lang，讓 --help 與所有訊息即刻套用語系

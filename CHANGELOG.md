@@ -1,14 +1,15 @@
 # Changelog
 
-Versions v0.2.0 and later are desktop app releases (`app/package.json`). The npm CLI package (`package.json`) is still at 0.1.0.
+Versions v0.2.0 to v0.2.2 were desktop app releases only (`app/package.json`); the npm CLI package (`package.json`) stayed at 0.1.0. In v0.2.3 the npm package jumps to 0.2.3 to match the desktop app.
 
 ## v0.2.3 — 2026-12-29
 
+- npm package `khuimeng` goes from 0.1.0 to 0.2.3, matching the desktop app. It picks up the CLI-side changes from v0.2.0 to v0.2.3: native tool calling with the `search`, `fetch_url`, `web_search` and calendar tools, the expanded `run_command` allowlist, each seat being told which model it is, the stricter tool permissions and allowlist from v0.2.2, the `fetch_url` DNS-rebinding fix, and reports in the working directory (#5)
 - API keys saved in Settings are now encrypted with the macOS Keychain (Electron `safeStorage`). Keys left in plain text by older versions are migrated automatically on first launch. If the Keychain is unavailable, keys stay in plain text and Settings says so. `providers.json` is now written with owner-only permissions (0600)
 - `fetch_url` now checks every IP address a hostname resolves to, inside the lookup used for the actual connection, so a public name that resolves to a private address (DNS rebinding) is refused. It also blocks IPv4-mapped IPv6, `fc00::/7`, `fe80::/10`, NAT64/6to4 forms of private IPv4, `100.64.0.0/10`, and `localhost.` / `*.localhost`. Response bodies are capped while streaming instead of after download
 - Settings no longer claims that API keys load only from `.env` and need a restart; saved keys take effect immediately
 - English fold hint says "1 more line" instead of "1 more lines"
-- CLI: pipeline reports and `khuimeng watch` now default to `reports/pipeline` in the current working directory instead of the package folder, so `npx` users can find them; `--reports-dir` still overrides it ([#5](https://github.com/SaludPCB/Khuimeng/pull/5)). This ships to npm with the next CLI release
+- CLI: pipeline reports and `khuimeng watch` now default to `reports/pipeline` in the current working directory instead of the package folder, so `npx` users can find them; `--reports-dir` still overrides it ([#5](https://github.com/SaludPCB/Khuimeng/pull/5))
 - GitHub Actions: `actions/checkout@v7`, `actions/setup-node@v7`, `softprops/action-gh-release@v3` (Node 24 runtime)
 
 ## v0.2.2 — 2026-12-23

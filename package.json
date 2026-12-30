@@ -1,6 +1,6 @@
 {
   "name": "khuimeng",
-  "version": "0.1.0",
+  "version": "0.2.3",
   "description": "Report-driven multi-agent engineering pipeline — Coder→Viewer→Tester with dual-gate governance, sandbox and true multi-LLM seats",
   "license": "MIT",
   "type": "module",
@@ -40,7 +40,7 @@
     "bin",
     "src",
     "agents",
-    "configs",
+    "configs/seats.yaml",
     "skills",
     "README.md",
     "README.zh-TW.md",
