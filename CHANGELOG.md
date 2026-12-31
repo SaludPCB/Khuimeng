@@ -1,6 +1,6 @@
 # Changelog
 
-Versions v0.2.0 to v0.2.2 were desktop app releases only (`app/package.json`); the npm CLI package (`package.json`) stayed at 0.1.0. In v0.2.3 the npm package jumps to 0.2.3 to match the desktop app.
+Versions v0.2.0 to v0.2.2 were desktop app releases only (`app/package.json`); the npm CLI package (`package.json`) stayed at 0.1.0. From v0.2.3 on, the desktop app and the npm package share one version number. The npm package is published only when the CLI changes, so some numbers are skipped on npm.
 
 ## v0.2.3 — 2026-12-29
 
